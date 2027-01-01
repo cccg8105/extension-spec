@@ -38,7 +38,7 @@ Este plan organiza la construcción incremental de `extension-spec` desde `v0.1.
   - *(Wave 3)* `__main__.py`, wrappers `espec` / `espec.ps1` y los 7 subcomandos (`init`, `update`, `bootstrap`, `req:new`, `sync`, `check`, `resolve`) con soporte `--staged`, `--strict-tokens`, `--check-boundaries`, `--check-manifest`, `--security`, `--guard-path`, `--strict-backlog`, `--warn-only` y `--with-change-spec`, más pruebas de integración E2E.
 - **Criterio de Salida:** `python -m unittest discover -s cli/tests -v` al 100% en Windows y Linux.
 
-### Fase 4 — Proyectos Piloto, Guías Hub & Spoke y CI/Release (`v1.0.0`) *(Wave 4)*
+### Fase 4 — Proyectos Piloto, Guías Hub & Spoke y CI/Release (`v1.0.0`) *(Completada en Wave 4)*
 - **Objetivo:** Validar el ciclo completo sobre dos extensiones reales de referencia, publicar las 4 guías operativas y automatizar CI/Release.
 - **Entregables:**
   - Piloto 1: `examples/sample-wxt-extension/` (WXT + TypeScript + React: Side Panel + Content Script Shadow DOM + Service Worker + `chrome.storage.local` + tests).

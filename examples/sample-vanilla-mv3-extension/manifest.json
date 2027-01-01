@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Sample Vanilla MV3 Focus Timer",
+  "version": "0.1.0",
+  "description": "Extension MV3 minima con separacion estricta domain/adapters/surfaces",
+  "permissions": ["storage", "alarms"],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "src/surfaces/popup.html"
+  },
+  "options_ui": {
+    "page": "src/surfaces/options.html",
+    "open_in_tab": false
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self';"
+  }
+}

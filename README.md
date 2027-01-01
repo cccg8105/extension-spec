@@ -73,6 +73,19 @@ flowchart TD
 
 ---
 
+## Guías Operativas y Proyectos Piloto
+
+| Recurso | Propósito |
+| :--- | :--- |
+| [Guía 01: Proyectos Nuevos (Greenfield)](guides/01-new-projects-greenfield.md) | Arranque con scaffold (`wxt`, `vite-crxjs`, `plasmo`, etc.) o repositorio vacío. |
+| [Guía 02: Proyectos Existentes (Brownfield)](guides/02-existing-projects-brownfield.md) | Flujo `init` -> `bootstrap` -> `--warn-only` -> `audit-proposals.md`. |
+| [Guía 03: Flujo Diario de Dos Velocidades](guides/03-daily-workflow-two-speeds.md) | Modelo de 3 capas, flujo de 12 pasos y defensa `PreToolUse` -> `Stop` -> `pre-commit` -> CI. |
+| [Guía 04: CLI, Harnesses y Contratos](guides/04-cli-harnesses-and-contracts.md) | Los 7 subcomandos, 7 ecosistemas + 6 UI toolkits, 9 JSON Schemas Draft-07 y 5 harnesses. |
+| [Piloto WXT + React](examples/sample-wxt-extension/) | Extensión MV3 con Side Panel, Shadow DOM Content Script y Service Worker validada con `espec check`. |
+| [Piloto Vanilla MV3](examples/sample-vanilla-mv3-extension/) | Extensión MV3 ligera con `manifest.json` explícito validada con `espec check`. |
+
+---
+
 ## Documentación de Diseño y Gobernanza
 
 | Documento | Propósito |
