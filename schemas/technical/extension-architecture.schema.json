@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ExtensionArchitectureSpecification",
+  "description": "Esquema formal para docs/technical/extension-architecture.md con contextos aislados MV3 y Bus de Mensajes Tipado",
+  "type": "object",
+  "required": [
+    "artifact_type",
+    "execution_contexts",
+    "message_bus",
+    "boundary_rules"
+  ],
+  "properties": {
+    "artifact_type": {
+      "type": "string",
+      "enum": ["extension-architecture"]
+    },
+    "execution_contexts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["context", "entrypoint", "dom_access", "persistence_access"],
+        "properties": {
+          "context": {
+            "type": "string",
+            "enum": ["background", "content", "popup", "sidepanel", "options", "offscreen", "devtools"]
+          },
+          "entrypoint": {
+            "type": "string",
+            "minLength": 2
+          },
+          "world": {
+            "type": "string",
+            "enum": ["service-worker", "isolated", "main", "extension-page"]
+          },
+          "dom_access": {
+            "type": "boolean"
+          },
+          "persistence_access": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "message_bus": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["message_type", "source", "target", "transport"],
+        "properties": {
+          "message_type": {
+            "type": "string",
+            "minLength": 2
+          },
+          "source": {
+            "type": "string",
+            "minLength": 2
+          },
+          "target": {
+            "type": "string",
+            "minLength": 2
+          },
+          "transport": {
+            "type": "string",
+            "enum": ["runtime.sendMessage", "tabs.sendMessage", "runtime.connect", "window.postMessage"]
+          },
+          "payload_contract": {
+            "type": "string"
+          },
+          "response_contract": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "boundary_rules": {
+      "type": "object",
+      "required": ["pure_domain_dir", "adapters_dir", "no_chrome_in_domain", "no_dom_in_worker"],
+      "properties": {
+        "pure_domain_dir": {
+          "type": "string",
+          "minLength": 2
+        },
+        "adapters_dir": {
+          "type": "string",
+          "minLength": 2
+        },
+        "no_chrome_in_domain": {
+          "type": "boolean"
+        },
+        "no_dom_in_worker": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

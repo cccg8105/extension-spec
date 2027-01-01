@@ -6,12 +6,12 @@ Este plan organiza la construcción incremental de `extension-spec` desde `v0.1.
 
 ## 1. Plan Estructurado por Fases
 
-### Fase 0 — Fundación del Repositorio (`v0.1.0-alpha.1`) *(En curso en Wave 0)*
+### Fase 0 — Fundación del Repositorio (`v0.1.0-alpha.1`) *(Completada en Wave 0)*
 - **Objetivo:** Establecer la estructura raíz, gobernanza Git/SemVer, arquitectura base MV3, taxonomía de 7 frameworks + 6 toolkits UI y frontera `UF-*` / `UC-*`.
 - **Entregables:** `README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `pyproject.toml`, `.gitignore`, `.gitattributes`, `.agents/rules/repo-workflow.md`, `scripts/bump_version.py`, esqueleto `cli/extension_spec/` y directorios base.
 - **Criterio de Salida:** `python scripts/bump_version.py --check` en verde y árbol base sin ambigüedades arquitectónicas.
 
-### Fase 1 — Contratos Formales JSON Schema y Normativa (`v0.2.0-alpha.1`) *(Wave 1)*
+### Fase 1 — Contratos Formales JSON Schema y Normativa (`v0.2.0-alpha.1`) *(Completada en Wave 1)*
 - **Objetivo:** Congelar los 9 esquemas JSON Schema Draft-07 sin dependencias, la configuración base `.spec/config.yaml` y las guías normativas antes de construir templates o código CLI.
 - **Entregables:**
   - `schemas/requirement.schema.json` (`REQ-EXT-*`, `scope`, `boundaries.affected_contexts`, `references.change_spec`).

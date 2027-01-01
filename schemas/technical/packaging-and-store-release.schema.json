@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PackagingAndStoreReleaseSpecification",
+  "description": "Esquema formal para docs/technical/packaging-and-store-release.md con builds multi-browser y compliance de tiendas",
+  "type": "object",
+  "required": [
+    "artifact_type",
+    "target_stores",
+    "build_pipeline",
+    "store_compliance"
+  ],
+  "properties": {
+    "artifact_type": {
+      "type": "string",
+      "enum": ["packaging-and-store-release"]
+    },
+    "target_stores": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["chrome-web-store", "edge-addons", "firefox-amo", "self-hosted-crx-xpi"]
+      }
+    },
+    "build_pipeline": {
+      "type": "object",
+      "required": ["ci_provider", "strip_sourcemaps_in_prod", "reproducible_zip"],
+      "properties": {
+        "ci_provider": {
+          "type": "string",
+          "minLength": 2
+        },
+        "strip_sourcemaps_in_prod": {
+          "type": "boolean"
+        },
+        "reproducible_zip": {
+          "type": "boolean"
+        },
+        "version_sync_rule": {
+          "type": "string"
+        }
+      }
+    },
+    "store_compliance": {
+      "type": "object",
+      "required": ["single_purpose_statement", "privacy_disclosure", "no_remote_code_verified"],
+      "properties": {
+        "single_purpose_statement": {
+          "type": "string",
+          "minLength": 10
+        },
+        "privacy_disclosure": {
+          "type": "string",
+          "minLength": 5
+        },
+        "no_remote_code_verified": {
+          "type": "boolean"
+        },
+        "reviewer_notes_required": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

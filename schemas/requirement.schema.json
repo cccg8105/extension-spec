@@ -1,0 +1,150 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ExtensionRequirementSpecification",
+  "description": "Esquema formal para requerimientos atomicos de extensiones web MV3 en docs/backlog/pending.md, items/*.md y changelog.md",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "priority",
+    "impact_type",
+    "scope",
+    "target_version",
+    "references",
+    "boundaries",
+    "acceptance_criteria"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^REQ-EXT-[A-Z0-9]+-[0-9]{3,}$",
+      "description": "Identificador unico REQ-EXT-[DOMINIO]-[NUMERO] (ej. REQ-EXT-CORE-001)"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["P1", "P2", "P3"]
+    },
+    "impact_type": {
+      "type": "string",
+      "enum": ["MAJOR", "MINOR", "PATCH"]
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "ui-surface",
+        "content-script",
+        "background-domain",
+        "full-feature",
+        "permissions-release"
+      ],
+      "description": "Alcance del cambio dentro de los contextos de la extension web MV3"
+    },
+    "track": {
+      "type": "string",
+      "enum": ["FULL", "FAST_TRACK"]
+    },
+    "target_version": {
+      "type": "string",
+      "minLength": 2,
+      "description": "Version SemVer del hito asignado (ej. v0.2.0)"
+    },
+    "references": {
+      "type": "object",
+      "required": ["user_flows", "use_cases", "technical"],
+      "properties": {
+        "user_flows": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lista de documentos UF-*.md impactados"
+        },
+        "use_cases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lista de documentos UC-*.md impactados"
+        },
+        "technical": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lista de documentos tecnicos en docs/technical/ afectados"
+        },
+        "change_spec": {
+          "type": "string",
+          "description": "Ruta al documento de detalle de cambio docs/backlog/changes/REQ-EXT-*.md"
+        }
+      }
+    },
+    "boundaries": {
+      "type": "object",
+      "required": ["affected_contexts", "artifacts", "restrictions"],
+      "properties": {
+        "affected_contexts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "background",
+              "content",
+              "popup",
+              "sidepanel",
+              "options",
+              "offscreen",
+              "devtools",
+              "domain",
+              "manifest"
+            ]
+          },
+          "description": "Contextos de ejecucion o capas autorizadas para el cambio"
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "action"],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 2
+              },
+              "action": {
+                "type": "string",
+                "enum": ["NEW", "MODIFY", "DELETE"]
+              }
+            }
+          }
+        },
+        "restrictions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["description", "completed"],
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 3
+          },
+          "completed": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}
