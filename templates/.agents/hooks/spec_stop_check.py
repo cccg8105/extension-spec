@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -208,6 +209,8 @@ def _resolve_cli_command(project_root: Path) -> Optional[list[str]]:
     local_main = project_root / "cli" / "main.py"
     if local_main.is_file():
         return [sys.executable, "-B", str(local_main)]
+    if importlib.util.find_spec("extension_spec") is not None:
+        return [sys.executable, "-B", "-m", "extension_spec"]
     return None
 
 

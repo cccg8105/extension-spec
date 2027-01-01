@@ -31,7 +31,7 @@ Este plan organiza la construcción incremental de `extension-spec` desde `v0.1.
   - Adaptadores en `harnesses/` (`antigravity`, `claude`, `cursor`, `grok`, `windsurf`), hooks `spec_backlog_guard.py` + `spec_stop_check.py`, hook `pre-commit` y workflow CI consumidor `extension-spec-check.yml`.
 - **Criterio de Salida:** Consistencia total de placeholders, cero emojis, scripts de hooks con LF y paridad entre `AGENTS.md`, skills y harnesses.
 
-### Fase 3 — Motor CLI Determinista en Python Stdlib (`v0.4.0-alpha.1`) *(Parte 1 completada en Wave 2; Parte 2 en Wave 3)*
+### Fase 3 — Motor CLI Determinista en Python Stdlib (`v0.4.0-alpha.1`) *(Completada en Waves 2 y 3)*
 - **Objetivo:** Implementar el paquete `cli/extension_spec/` (`extension-spec` / `espec`) 100% en biblioteca estándar de Python `>=3.9` y su suite `unittest`.
 - **Entregables:**
   - *(Wave 2 - Parte B)* `common.py`, `detector/ecosystem_detector.py` (7 frameworks + 6 toolkits UI + `empty`/`scaffold`/`brownfield`), `detector/version_extractor.py` (sincronización `package.json` + `manifest.json` + `wxt.config.*` + `.spec/config.yaml`), `validator/schema_validator.py` (Draft-07 + validación estática de `manifest.json` MV3 + W3C DTCG), `validator/boundary_checker.py`, `security/secret_scanner.py` y `security/local_audit.py`.
