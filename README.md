@@ -1,4 +1,4 @@
-# extension-spec v0.1.0-alpha.1
+# extension-spec v1.3.0
 
 > **Framework y CLI de Especificación Viva para Extensiones Web Manifest V3 asistidas por Agentes de IA (Spec-Driven Web Extensions)**
 

@@ -1,9 +1,9 @@
 # ==============================================================================
-# extension-spec v0.1.0-alpha.1 - Configuracion del Proyecto (Extension Web MV3)
+# extension-spec v1.3.0 - Configuracion del Proyecto (Extension Web MV3)
 # ==============================================================================
 
 framework: extension-spec
-version: "0.1.0-alpha.1"
+version: "1.3.0"
 project_name: "{{PROJECT_NAME}}"
 
 # Perfil de ecosistema WebExtension + UI Toolkit detectado o seleccionado en init

@@ -4,4 +4,4 @@
 
 ## Historial
 
-- **`[INIT]` Adopción de `extension-spec` v0.1.0-alpha.1**
+- **`[INIT]` Adopción de `extension-spec` v1.3.0**
