@@ -22,9 +22,13 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 - Verificación en `espec check` para detectar ítems en `docs/backlog/items/REQ-EXT-*.md` ausentes de `<!-- SYNC:ITEMS:START/END -->` en `pending.md` (`[WARN]` por defecto, `[ERROR]` con `--strict-backlog`).
 - Backlog propio del framework en `docs/backlog/pending.md`, `docs/backlog/index.md` y `docs/backlog/changelog.md` para `v1.4.0`.
 - Suite `cli/tests/test_per_file_and_pending_sync.py` cubriendo `--per-file`, agrupación SemVer e impacto máximo, `resolve` y detección de desincronización en `check`.
+- Sugerencia automática `[RELEASE-HINT]` en `espec resolve` (`cli/extension_spec/commands/resolve_cmd.py`) cuando se cierra el último requerimiento de un Milestone o se ejecuta con `--bump`, proponiendo `git tag -a`, `git push origin main --follow-tags` y `gh release create`, e `[INFO]` de ítems restantes cuando aún quedan requerimientos activos en el hito.
+- Suite `cli/tests/test_release_hint.py` cubriendo ítem intermedio en Milestone, ítem final sin `--bump` y resolución con `--bump`.
 
 ### Changed
 - Actualización de `templates/.spec/docs/backlog/pending.md`, `agent-prompts/AGENTS.md`, `agent-prompts/commands/03_create_requirement.md`, `templates/.spec/skills/extension-spec/SKILL.md`, `guides/03-daily-workflow-two-speeds.md` y `guides/04-cli-harnesses-and-contracts.md` documentando `single-file` vs `--per-file` y el cálculo del próximo bump SemVer desde `SYNC:ITEMS`.
+- Actualización de `templates/.spec/skills/extension-release/SKILL.md` con el modelo de promoción por ramas y tags (`PR -> CI`, `main -> pre-release/RC`, `tag vX.Y.Z -> Store ZIPs + gh release create`), auditoría `gh variable list` / `gh secret list` y checklist de cierre de 5 pasos.
+- Actualización de `agent-prompts/AGENTS.md`, `agent-prompts/commands/04_execute_requirement.md` y `guides/03-daily-workflow-two-speeds.md` indicando que ante `[RELEASE-HINT]` el agente debe proponer al usuario la creación del tag y GitHub Release tras integrar en `main` (sin crear ni hacer push de tags silenciosamente).
 
 ---
 

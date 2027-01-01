@@ -3,9 +3,11 @@ from datetime import date
 from pathlib import Path
 from typing import Optional
 
-from extension_spec.commands.sync_index_cmd import run_sync
+from extension_spec.commands.sync_index_cmd import collect_backlog_items, run_sync
 from extension_spec.common import read_config_settings
 from extension_spec.detector.version_extractor import sync_extension_manifest_versions
+
+_SEMVER_RE = re.compile(r"^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 
 
 def _update_pending_milestones(pending_path: Path, bump_ver: Optional[str]) -> None:
@@ -112,6 +114,11 @@ def run_resolve(project_root: Path, req_id: str, bump: Optional[str] = None) -> 
     title_m = re.match(rf"^###\s+{re.escape(req_id)}\s*:\s*(.+)$", req_block.splitlines()[0].strip())
     title = title_m.group(1).strip() if title_m else req_id
 
+    tv_match = re.search(r"\*\*Versi[oó]n Objetivo:\*\*\s*(\S+)", req_block)
+    raw_target_ver = tv_match.group(1).strip() if tv_match else ""
+    target_ver_clean = raw_target_ver.lstrip("vV")
+    target_version = f"v{target_ver_clean}" if target_ver_clean else ""
+
     # Remover del origen
     if is_multi_file:
         source_path.unlink()
@@ -157,4 +164,25 @@ def run_resolve(project_root: Path, req_id: str, bump: Optional[str] = None) -> 
         _update_pending_milestones(pending_path, None)
         run_sync(project_root)
         print(f"[OK] {req_id} resuelto y registrado en docs/backlog/changelog.md.")
+
+    release_ver = f"v{clean_ver}" if clean_ver else target_version
+    remaining_items = collect_backlog_items(project_root)
+    remaining_in_milestone = 0
+    if target_ver_clean and _SEMVER_RE.match(target_version):
+        remaining_in_milestone = sum(
+            1
+            for item in remaining_items
+            if (item.get("version") or "").strip().lstrip("vV") == target_ver_clean
+        )
+
+    if (clean_ver is not None or remaining_in_milestone == 0) and release_ver and _SEMVER_RE.match(release_ver):
+        print(f"[RELEASE-HINT] Hito {release_ver} listo para corte de release.")
+        print("Si ya integraste los cambios en 'main' y deseas publicar:")
+        print(f'  1. git tag -a {release_ver} -m "Release {release_ver}"')
+        print("  2. git push origin main --follow-tags")
+        print(f"  3. gh release create {release_ver} --generate-notes")
+    elif remaining_in_milestone > 0 and clean_ver is None:
+        print(
+            f"[INFO] Quedan {remaining_in_milestone} requerimiento(s) activo(s) en {target_version} antes del corte de release."
+        )
     return 0
