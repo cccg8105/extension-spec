@@ -1,0 +1,98 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ExtensionTechStackSpecification",
+  "description": "Esquema formal para docs/technical/tech-stack.md con stack MV3, toolkits UI, navegadores y presupuestos de bundle",
+  "type": "object",
+  "required": [
+    "artifact_type",
+    "ecosystem",
+    "ui_toolkit",
+    "browsers",
+    "core",
+    "performance_budgets"
+  ],
+  "properties": {
+    "artifact_type": {
+      "type": "string",
+      "enum": ["tech-stack"]
+    },
+    "ecosystem": {
+      "type": "string",
+      "enum": [
+        "wxt",
+        "vite-crxjs",
+        "plasmo",
+        "extension-js",
+        "webpack-webext",
+        "esbuild-webext",
+        "vanilla-mv3"
+      ]
+    },
+    "ui_toolkit": {
+      "type": "string",
+      "enum": ["react", "vue", "svelte", "solid", "preact", "vanilla"]
+    },
+    "browsers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["chromium", "firefox", "safari"]
+      }
+    },
+    "core": {
+      "type": "object",
+      "required": [
+        "language",
+        "manifest_version",
+        "webextension_polyfill",
+        "unit_test_framework",
+        "e2e_test_framework"
+      ],
+      "properties": {
+        "language": {
+          "type": "string",
+          "minLength": 2
+        },
+        "manifest_version": {
+          "type": "integer",
+          "enum": [3]
+        },
+        "webextension_polyfill": {
+          "type": "string",
+          "minLength": 2
+        },
+        "unit_test_framework": {
+          "type": "string",
+          "minLength": 2
+        },
+        "e2e_test_framework": {
+          "type": "string",
+          "minLength": 2
+        }
+      }
+    },
+    "performance_budgets": {
+      "type": "object",
+      "required": [
+        "service_worker_bundle_kb",
+        "content_script_bundle_kb",
+        "popup_bundle_kb",
+        "cold_init_ms"
+      ],
+      "properties": {
+        "service_worker_bundle_kb": {
+          "type": "integer"
+        },
+        "content_script_bundle_kb": {
+          "type": "integer"
+        },
+        "popup_bundle_kb": {
+          "type": "integer"
+        },
+        "cold_init_ms": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

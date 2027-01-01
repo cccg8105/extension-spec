@@ -1,0 +1,149 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "UserFlowSpecification",
+  "description": "Esquema formal para flujos de interaccion en superficies UI y UI inyectada con Shadow DOM en docs/functional/user-flows/UF-*.md",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "module",
+    "actor",
+    "surface_target",
+    "entry_trigger",
+    "status",
+    "flow_diagram_mermaid",
+    "ui_states",
+    "accessibility"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^UF-[A-Z0-9]+-[0-9]{3,}$",
+      "description": "Identificador unico UF-[MODULO]-[NUMERO] (ej. UF-POPUP-001)"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5
+    },
+    "module": {
+      "type": "string",
+      "minLength": 2
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 2
+    },
+    "surface_target": {
+      "type": "string",
+      "enum": ["popup", "sidepanel", "options", "devtools", "injected-shadow-ui", "newtab"],
+      "description": "Superficie visual de la extension donde ocurre el flujo"
+    },
+    "entry_trigger": {
+      "type": "string",
+      "minLength": 2,
+      "description": "Disparador inicial (clic en icono toolbar, atajo commands, menu contextual, seleccion en pagina)"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["Borrador", "Activo", "As-Is (Brownfield)", "Deprecado"]
+    },
+    "invokes_use_case": {
+      "type": "string",
+      "pattern": "^(UC-[A-Z0-9]+-[0-9]{3,}|N/A)$",
+      "description": "Identificador del caso de uso de dominio al que delega, o N/A si es puramente presentacional"
+    },
+    "shortcut": {
+      "type": "string",
+      "description": "Atajo declarado en manifest commands o N/A"
+    },
+    "shadow_dom_isolated": {
+      "type": "boolean",
+      "description": "Obligatorio true cuando surface_target es injected-shadow-ui"
+    },
+    "fsm_required": {
+      "type": "boolean"
+    },
+    "flow_diagram_mermaid": {
+      "type": "string",
+      "minLength": 10
+    },
+    "user_inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "required"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "validation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "visual_outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["element", "condition", "behavior"],
+        "properties": {
+          "element": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "behavior": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ui_states": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["state", "trigger", "feedback"],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "feedback": {
+            "type": "string"
+          },
+          "recovery": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "accessibility": {
+      "type": "object",
+      "required": ["focus_management", "aria_roles", "keyboard_navigation"],
+      "properties": {
+        "focus_management": {
+          "type": "string",
+          "minLength": 5
+        },
+        "aria_roles": {
+          "type": "string",
+          "minLength": 5
+        },
+        "keyboard_navigation": {
+          "type": "string",
+          "minLength": 5
+        }
+      }
+    }
+  }
+}

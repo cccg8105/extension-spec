@@ -1,0 +1,12 @@
+---
+description: Gobernanza Spec-Driven MV3 para extensiones web con extension-spec
+alwaysApply: true
+---
+<!-- EXTENSION-SPEC:START -->
+# extension-spec (v{{FRAMEWORK_VERSION}}) — {{PROJECT_NAME}}
+
+1. Verifica `REQ-EXT-*` activo y frontera `UF-*` / `UC-*` antes de modificar código fuente.
+2. Enriquece documentos existentes antes de crear nuevos, ejecutando `espec check` antes de codificar.
+3. Implementa respetando contextos aislados MV3, Shadow DOM y mínimo privilegio (`permissions-and-security.md`).
+4. Antes de finalizar: ejecuta pruebas, `/code-review`, compuerta `Pre-Resolve`, `graphify update` (si existe `graphify-out/`), `espec check --strict-tokens --check-boundaries --check-manifest` y `espec resolve`.
+<!-- EXTENSION-SPEC:END -->

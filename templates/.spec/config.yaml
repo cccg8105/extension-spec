@@ -1,0 +1,55 @@
+# ==============================================================================
+# extension-spec v0.1.0-alpha.1 - Configuracion del Proyecto (Extension Web MV3)
+# ==============================================================================
+
+framework: extension-spec
+version: "0.1.0-alpha.1"
+project_name: "{{PROJECT_NAME}}"
+
+# Perfil de ecosistema WebExtension + UI Toolkit detectado o seleccionado en init
+ecosystem:
+  name: "{{ECOSYSTEM_NAME}}" # wxt | vite-crxjs | plasmo | extension-js | webpack-webext | esbuild-webext | vanilla-mv3
+  ui_toolkit: "{{UI_TOOLKIT}}" # react | vue | svelte | solid | preact | vanilla
+  browsers:
+    - chromium
+  language: "{{LANGUAGE_NAME}}"
+  unit_test_runner: "{{UNIT_TEST_RUNNER}}"
+  e2e_test_runner: "{{E2E_TEST_RUNNER}}"
+  manifest_file: "{{MANIFEST_FILE}}"
+  src_dir: "{{SRC_DIR}}"
+  domain_dir: "{{DOMAIN_DIR}}"
+  surfaces_dir: "{{SURFACES_DIR}}"
+  test_pattern: "{{TEST_PATTERN}}"
+
+# Estrategia de versionamiento del proyecto consumidor: semver | calver | sequential
+versioning_scheme: "{{VERSIONING_SCHEME}}"
+current_version: "{{CURRENT_VERSION}}"
+current_milestone: "{{MILESTONE_VERSION}}"
+
+# Archivos de manifiesto sincronizados en bump (package.json / manifest.json)
+version_file:
+  path: "{{VERSION_FILE}}"
+  format: "json" # json | regex
+  field: "version"
+
+# Contextos MV3 activos en la extension
+contexts:
+  - background
+  - popup
+
+harnesses:
+  - antigravity
+
+# Guardrails de hooks PreToolUse (deny | ask | off) y Stop
+hooks:
+  pre_tool_use_mode: deny
+  stop_check_enabled: true
+
+# Rutas estandar del framework
+paths:
+  user_flows_docs: "docs/functional/user-flows"
+  use_cases_docs: "docs/functional/use-cases"
+  design_docs: "docs/design"
+  technical_docs: "docs/technical"
+  backlog: "docs/backlog"
+  templates: ".spec/templates"

@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+# Hook pre-commit gestionado por extension-spec
+set -e
+
+if command -v espec >/dev/null 2>&1; then
+  espec check --staged
+elif command -v extension-spec >/dev/null 2>&1; then
+  extension-spec check --staged
+elif [ -f "cli/main.py" ]; then
+  python cli/main.py check --staged
+else
+  echo "[WARN] CLI espec no encontrado en PATH; omitiendo check --staged."
+fi

@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PermissionsAndSecuritySpecification",
+  "description": "Esquema formal para docs/technical/permissions-and-security.md con minimo privilegio MV3, CSP y sanitizacion DOM",
+  "type": "object",
+  "required": [
+    "artifact_type",
+    "permissions",
+    "host_permissions",
+    "csp_policy",
+    "security_controls"
+  ],
+  "properties": {
+    "artifact_type": {
+      "type": "string",
+      "enum": ["permissions-and-security"]
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "mode", "justification"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["required", "optional"]
+          },
+          "justification": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    },
+    "host_permissions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pattern", "mode", "justification"],
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "minLength": 3
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["required", "optional"]
+          },
+          "justification": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    },
+    "csp_policy": {
+      "type": "object",
+      "required": ["extension_pages", "remote_code_forbidden"],
+      "properties": {
+        "extension_pages": {
+          "type": "string",
+          "minLength": 10
+        },
+        "remote_code_forbidden": {
+          "type": "boolean"
+        }
+      }
+    },
+    "web_accessible_resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["resources", "matches"],
+        "properties": {
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "security_controls": {
+      "type": "object",
+      "required": ["dom_sanitization", "token_storage", "secret_policy"],
+      "properties": {
+        "dom_sanitization": {
+          "type": "string",
+          "minLength": 5
+        },
+        "token_storage": {
+          "type": "string",
+          "minLength": 5
+        },
+        "secret_policy": {
+          "type": "string",
+          "minLength": 5
+        }
+      }
+    }
+  }
+}

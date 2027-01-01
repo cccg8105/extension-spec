@@ -1,0 +1,182 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "UseCaseSpecification",
+  "description": "Esquema formal para especificaciones de casos de uso de dominio, Service Worker y almacenamiento en docs/functional/use-cases/UC-*.md",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "module",
+    "actor",
+    "status",
+    "trigger",
+    "process_diagram_mermaid",
+    "inputs",
+    "outputs",
+    "business_rules"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^UC-[A-Z0-9]+-[0-9]{3,}$",
+      "description": "Identificador unico UC-[MODULO]-[NUMERO] (ej. UC-SYNC-001)"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5
+    },
+    "module": {
+      "type": "string",
+      "minLength": 2,
+      "description": "Modulo de dominio al que pertenece el caso de uso (ej. core, auth, capture, sync)"
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 2,
+      "description": "Contexto invocador o evento del navegador (popup, content, alarm, onInstalled)"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["Borrador", "Activo", "As-Is (Brownfield)", "Deprecado"]
+    },
+    "ocl_applied": {
+      "type": "boolean"
+    },
+    "trigger": {
+      "type": "string",
+      "minLength": 3,
+      "description": "Mensaje del Bus Tipado, alarma MV3 o evento lifecycle que inicia el caso de uso"
+    },
+    "preconditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "process_diagram_mermaid": {
+      "type": "string",
+      "minLength": 10
+    },
+    "message_contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["message_type", "source_context", "target_context"],
+        "properties": {
+          "message_type": {
+            "type": "string",
+            "minLength": 2
+          },
+          "source_context": {
+            "type": "string",
+            "enum": ["popup", "sidepanel", "options", "devtools", "content", "offscreen", "background"]
+          },
+          "target_context": {
+            "type": "string",
+            "enum": ["background", "content", "offscreen", "popup", "sidepanel"]
+          },
+          "transport": {
+            "type": "string",
+            "enum": ["runtime.sendMessage", "tabs.sendMessage", "runtime.connect"]
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "required"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "validation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "business_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "description"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^BR-[0-9]{2,}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "ocl_contract": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "side_effects": {
+      "type": "object",
+      "properties": {
+        "storage_local": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "storage_sync": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "storage_session": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "indexed_db": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "alarms_or_rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

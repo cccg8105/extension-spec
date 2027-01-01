@@ -1,0 +1,44 @@
+# Python CLI & Packaging
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / WebExtension Frameworks & Builds
+node_modules/
+.wxt/
+.output/
+.plasmo/
+.extension/
+web-ext-artifacts/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Graphify Knowledge Graph
+graphify-out/
+
+# Environment, Signing & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.crx
+*.xpi
+
+# Logs & OS / Editors
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

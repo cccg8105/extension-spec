@@ -1,0 +1,6 @@
+# EXTENSION-SPEC:START
+# Reglas Windsurf — extension-spec (v{{FRAMEWORK_VERSION}}) — {{PROJECT_NAME}}
+- Antes de modificar código fuente, verifica REQ-EXT-* activo en docs/backlog/pending.md con Versión Objetivo SemVer válida.
+- Respeta la frontera UF-* (Popup/SidePanel/Options/Shadow DOM) -> UC-* (dominio puro, Service Worker, chrome.storage, Bus de Mensajes).
+- Al cerrar cambios: ejecuta pruebas, compuerta Pre-Resolve sobre Documentos Vivos, graphify update (si existe graphify-out/), espec check --strict-tokens --check-boundaries --check-manifest y espec resolve.
+# EXTENSION-SPEC:END

@@ -1,0 +1,55 @@
+# ==============================================================================
+# extension-spec v0.1.0-alpha.1 - Configuracion del Proyecto (Extension Web MV3)
+# ==============================================================================
+
+framework: extension-spec
+version: "0.1.0-alpha.1"
+project_name: "sample-wxt-extension"
+
+# Perfil de ecosistema WebExtension + UI Toolkit detectado o seleccionado en init
+ecosystem:
+  name: "wxt" # wxt | vite-crxjs | plasmo | extension-js | webpack-webext | esbuild-webext | vanilla-mv3
+  ui_toolkit: "react" # react | vue | svelte | solid | preact | vanilla
+  browsers:
+    - chromium
+  language: "TypeScript"
+  unit_test_runner: "Vitest"
+  e2e_test_runner: "Playwright (--load-extension)"
+  manifest_file: "wxt.config.ts"
+  src_dir: "src"
+  domain_dir: "src/domain"
+  surfaces_dir: "src/entrypoints"
+  test_pattern: "tests/{slug}.test.ts"
+
+# Estrategia de versionamiento del proyecto consumidor: semver | calver | sequential
+versioning_scheme: "semver"
+current_version: "0.1.0"
+current_milestone: "v0.1.0"
+
+# Archivos de manifiesto sincronizados en bump (package.json / manifest.json)
+version_file:
+  path: "package.json"
+  format: "json" # json | regex
+  field: "version"
+
+# Contextos MV3 activos en la extension
+contexts:
+  - background
+  - popup
+
+harnesses:
+  - antigravity
+
+# Guardrails de hooks PreToolUse (deny | ask | off) y Stop
+hooks:
+  pre_tool_use_mode: deny
+  stop_check_enabled: true
+
+# Rutas estandar del framework
+paths:
+  user_flows_docs: "docs/functional/user-flows"
+  use_cases_docs: "docs/functional/use-cases"
+  design_docs: "docs/design"
+  technical_docs: "docs/technical"
+  backlog: "docs/backlog"
+  templates: ".spec/templates"
