@@ -25,7 +25,7 @@ Antes de crear un nuevo `UF-*` o `UC-*`, consulta `docs/functional/index.md` y e
 9. Ejecutar revisión `/code-review` sobre los cambios.
 10. Ejecutar compuerta **Pre-Resolve**: revisar y actualizar Documentos Vivos (`UF-*`, `UC-*`, `docs/design/*`, `docs/technical/*`) si hubo cambios de contrato o arquitectura.
 11. Si existe `graphify-out/`, ejecutar `graphify update` sobre los archivos modificados.
-12. Ejecutar `espec check --strict-tokens --check-boundaries --check-manifest` y cerrar el ítem con `espec resolve REQ-EXT-...` (con `--bump` si aplica).
+12. Ejecutar `espec check --strict-tokens --check-boundaries --check-manifest` y cerrar el ítem con `espec resolve REQ-EXT-...` (con `--bump` si aplica). Si `resolve` emite `[RELEASE-HINT]`, proponer explícitamente al usuario crear el tag `vX.Y.Z` (`git tag -a`) y la GitHub Release (`gh release create`) tras integrar los cambios en `main`; nunca crear ni hacer push de tags silenciosamente.
 
 ## 3. Reglas Anti-Patrón MV3 Obligatorias
 

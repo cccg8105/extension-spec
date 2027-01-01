@@ -28,6 +28,7 @@ flowchart TD
 - **`single-file` (por defecto):** registra cada `REQ-EXT-*` inline en `docs/backlog/pending.md`. Ideal para flujos secuenciales o equipos pequeños.
 - **`--per-file` (alias `--multi-file` o `backlog.mode: multi-file`):** crea cada requerimiento en `docs/backlog/items/REQ-EXT-*.md` para evitar conflictos de merge cuando múltiples agentes o ramas trabajan en paralelo.
 - **Bloque `<!-- SYNC:ITEMS:START/END -->` en `pending.md`:** `espec req:new`, `espec sync` y `espec resolve` mantienen sincronizado este bloque agrupando ítems inline y de `items/` por `## Milestone vX.Y.Z` (SemVer ascendente) y calculando el **Impacto Máximo Agregado** (`MAJOR` > `MINOR` > `PATCH`) por Milestone, que determina el bump SemVer al ejecutar `espec resolve --bump`.
+- **Cierre de Hito y `[RELEASE-HINT]`:** cuando `espec resolve` cierra el último requerimiento de un Milestone o se invoca con `--bump`, emite `[RELEASE-HINT]` con los comandos sugeridos (`git tag -a`, `git push origin main --follow-tags`, `gh release create`). El agente debe proponerle al usuario ejecutar ese corte de tag y GitHub Release tras integrar en `main`, sin crear ni publicar tags silenciosamente.
 
 ## Defensa en Profundidad (`PreToolUse` -> `Stop` -> `pre-commit` -> CI)
 
