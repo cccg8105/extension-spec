@@ -91,6 +91,34 @@
           "type": "boolean"
         }
       }
+    },
+    "native_messaging_hosts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["host_name", "allowed_origins", "message_schema"],
+        "properties": {
+          "host_name": {
+            "type": "string",
+            "minLength": 2
+          },
+          "allowed_origins": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 5
+            }
+          },
+          "message_schema": {
+            "type": "string",
+            "minLength": 2
+          },
+          "bidirectional": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   }
 }

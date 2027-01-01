@@ -16,6 +16,7 @@ def run_update(
     harness: Optional[str] = None,
     refresh_stack: bool = False,
     dry_run: bool = False,
+    ci: Optional[str] = None,
 ) -> int:
     """Actualiza blueprints, skills, hooks y reglas de harness sin destruir docs del proyecto."""
     if not (project_root / ".spec" / "config.yaml").is_file():
@@ -86,6 +87,16 @@ def run_update(
             )
             if not dry_run and updated != raw:
                 tech_stack.write_text(updated, encoding="utf-8")
+
+    if ci == "github":
+        ci_src = templates_dir / ".github" / "workflows" / "extension-spec-check.yml"
+        if ci_src.is_file():
+            if dry_run:
+                print("[DRY-RUN] Instalaria/actualizaria .github/workflows/extension-spec-check.yml")
+            else:
+                ci_dst = project_root / ".github" / "workflows" / "extension-spec-check.yml"
+                ci_dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ci_src, ci_dst)
 
     prefix = "[DRY-RUN] " if dry_run else "[OK] "
     print(f"{prefix}extension-spec actualizado a v{__version__} (harnesses={','.join(selected)}).")

@@ -143,11 +143,20 @@ def run_new_req(
     audit_line = f"\n- **Origen Auditoria:** `{from_audit}`" if from_audit else ""
     cs_line = f"\n- **Detalle de Cambio:** [{req_id}.md](changes/{req_id}.md)" if change_spec_rel else ""
 
+    _scope_contexts = {
+        "ui-surface": "popup",
+        "content-script": "content",
+        "background-domain": "background, domain",
+        "full-feature": "background, popup, domain",
+        "permissions-release": "manifest",
+    }
+    affected_ctx_str = _scope_contexts.get(scope, "background, domain")
+
     entry_lines = [
         f"### {req_id}: {title}",
         f"- **Prioridad:** {priority} | **Impacto:** {impact} | **Alcance:** {scope}",
         f"- **Versión Objetivo:** {ver_target}",
-        f"- **Contextos Afectados:** {ctx_upper.lower()}",
+        f"- **Contextos Afectados:** {affected_ctx_str}",
         f"- **Referencias Funcionales:** `UC`: {uc_str} | `UF`: {uf_str}",
         "- **Referencias Técnicas:** `docs/technical/extension-architecture.md`, `docs/technical/permissions-and-security.md`",
     ]

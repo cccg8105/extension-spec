@@ -3,8 +3,48 @@ from datetime import date
 from pathlib import Path
 from typing import Optional
 
+from extension_spec.commands.sync_index_cmd import run_sync
 from extension_spec.common import read_config_settings
 from extension_spec.detector.version_extractor import sync_extension_manifest_versions
+
+
+def _update_pending_milestones(pending_path: Path, bump_ver: Optional[str]) -> None:
+    """Limpia secciones Milestone vacias y actualiza el header ## Milestone v... cuando hay --bump."""
+    if not pending_path.is_file():
+        return
+    raw = pending_path.read_text(encoding="utf-8", errors="ignore")
+    matches = list(re.finditer(r"(?m)^##\s+Milestone\s+[^\r\n]+$", raw))
+    if not matches:
+        return
+
+    preamble = raw[: matches[0].start()].rstrip()
+    sections = []
+    for idx, m in enumerate(matches):
+        hdr = m.group(0).strip()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
+        body = raw[m.end() : end].strip()
+        sections.append((hdr, body))
+
+    non_empty = [
+        (hdr, body)
+        for hdr, body in sections
+        if re.search(r"^###\s+REQ-EXT-", body, re.MULTILINE)
+    ]
+
+    if bump_ver:
+        target_hdr = f"## Milestone v{bump_ver}"
+        if not non_empty:
+            non_empty = [(target_hdr, "_Sin requerimientos pendientes aún._")]
+        elif not any(hdr == target_hdr for hdr, _ in non_empty):
+            first_hdr, first_body = non_empty[0]
+            non_empty[0] = (target_hdr, first_body)
+    elif not non_empty:
+        non_empty = [(sections[0][0], "_Sin requerimientos pendientes aún._")]
+
+    rebuilt_parts = [preamble] if preamble else []
+    for hdr, body in non_empty:
+        rebuilt_parts.append(f"{hdr}\n\n{body}")
+    pending_path.write_text("\n\n".join(rebuilt_parts).rstrip() + "\n", encoding="utf-8")
 
 
 def _extract_req_block(text: str, req_id: str) -> Optional[str]:
@@ -70,6 +110,7 @@ def run_resolve(project_root: Path, req_id: str, bump: Optional[str] = None) -> 
         changelog_path.write_text(f"# Changelog\n\n{entry_line}\n", encoding="utf-8")
 
     # Bump multi-manifiesto opcional
+    clean_ver: Optional[str] = None
     if bump:
         clean_ver = bump.strip().lstrip("vV")
         synced = sync_extension_manifest_versions(project_root, clean_ver)
@@ -87,7 +128,11 @@ def run_resolve(project_root: Path, req_id: str, bump: Optional[str] = None) -> 
                 cfg_raw,
             )
             cfg_path.write_text(cfg_raw, encoding="utf-8")
+        _update_pending_milestones(pending_path, clean_ver)
+        run_sync(project_root)
         print(f"[OK] {req_id} resuelto y version actualizada a {clean_ver} (archivos: {', '.join(synced) or 'config.yaml'}).")
     else:
+        _update_pending_milestones(pending_path, None)
+        run_sync(project_root)
         print(f"[OK] {req_id} resuelto y registrado en docs/backlog/changelog.md.")
     return 0

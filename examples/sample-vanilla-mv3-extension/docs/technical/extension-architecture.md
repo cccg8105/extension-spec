@@ -12,12 +12,12 @@ execution_contexts:
     dom_access: true
     persistence_access: false
 message_bus:
-  - message_type: "PING_STATUS"
+  - message_type: "START_TIMER"
     source: "popup"
     target: "background"
     transport: "runtime.sendMessage"
-    payload_contract: "PingRequest"
-    response_contract: "PingResponse"
+    payload_contract: "StartTimerRequest"
+    response_contract: "StartTimerResponse"
 boundary_rules:
   pure_domain_dir: "src/domain"
   adapters_dir: "src/adapters"

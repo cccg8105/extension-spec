@@ -12,12 +12,12 @@ execution_contexts:
     dom_access: true
     persistence_access: false
 message_bus:
-  - message_type: "PING_STATUS"
-    source: "popup"
+  - message_type: "SAVE_CLIP"
+    source: "sidepanel"
     target: "background"
     transport: "runtime.sendMessage"
-    payload_contract: "PingRequest"
-    response_contract: "PingResponse"
+    payload_contract: "SaveClipRequest"
+    response_contract: "SaveClipResponse"
 boundary_rules:
   pure_domain_dir: "src/domain"
   adapters_dir: "src/adapters"

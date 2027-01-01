@@ -39,6 +39,39 @@ class TestVersionExtractor(unittest.TestCase):
             self.assertEqual(manifest["version_name"], "0.2.0-beta.1")
             self.assertEqual(extract_version_from_file(root / "manifest.json"), "0.2.0-beta.1")
 
+    def test_sync_safari_info_plist_and_ignore_excluded_dirs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "package.json").write_text(json.dumps({"name": "ext", "version": "0.1.0"}), encoding="utf-8")
+
+            safari_plist = root / "macos" / "Extension" / "Info.plist"
+            safari_plist.parent.mkdir(parents=True)
+            plist_template = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                "<plist version=\"1.0\">\n"
+                "<dict>\n"
+                "\t<key>CFBundleShortVersionString</key>\n"
+                "\t<string>0.1.0</string>\n"
+                "</dict>\n"
+                "</plist>\n"
+            )
+            safari_plist.write_text(plist_template, encoding="utf-8")
+
+            ignored_nm = root / "node_modules" / "pkg" / "Info.plist"
+            ignored_nm.parent.mkdir(parents=True)
+            ignored_nm.write_text(plist_template, encoding="utf-8")
+
+            ignored_git = root / ".git" / "Info.plist"
+            ignored_git.parent.mkdir(parents=True)
+            ignored_git.write_text(plist_template, encoding="utf-8")
+
+            updated = sync_extension_manifest_versions(root, "0.2.0-beta.1")
+            self.assertEqual(updated, ["package.json", "macos/Extension/Info.plist"])
+
+            self.assertIn("<string>0.2.0</string>", safari_plist.read_text(encoding="utf-8"))
+            self.assertIn("<string>0.1.0</string>", ignored_nm.read_text(encoding="utf-8"))
+            self.assertIn("<string>0.1.0</string>", ignored_git.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
