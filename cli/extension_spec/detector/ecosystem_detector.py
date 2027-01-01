@@ -261,6 +261,62 @@ def detect_contexts(project_root: Path) -> List[str]:
     return contexts or ["background", "popup"]
 
 
+def _has_non_ignored_path(project_root: Path, pattern: str, require_file: bool = False) -> bool:
+    for path in project_root.rglob(pattern):
+        if require_file and not path.is_file():
+            continue
+        rel_parts = set(path.relative_to(project_root).parts[:-1])
+        if rel_parts & IGNORED_SCAN_DIRS:
+            continue
+        return True
+    return False
+
+
+def detect_browsers(project_root: Path, pkg: Dict[str, Any]) -> List[str]:
+    """Detecta navegadores objetivo (chromium, firefox, safari) del proyecto."""
+    pkg = pkg or {}
+    deps: Dict[str, Any] = {}
+    for key in ("dependencies", "devDependencies", "peerDependencies"):
+        sec = pkg.get(key)
+        if isinstance(sec, dict):
+            deps.update(sec)
+
+    scripts = pkg.get("scripts")
+    script_values = [str(v) for v in scripts.values()] if isinstance(scripts, dict) else []
+
+    manifest: Dict[str, Any] = {}
+    manifest_path = detect_manifest_path(project_root)
+    if manifest_path:
+        try:
+            parsed = json.loads(manifest_path.read_text(encoding="utf-8", errors="ignore"))
+            if isinstance(parsed, dict):
+                manifest = parsed
+        except Exception:
+            manifest = {}
+
+    browsers: List[str] = []
+
+    has_chromium_framework = any(
+        k in deps for k in ("wxt", "plasmo", "@crxjs/vite-plugin", "extension")
+    ) or (project_root / "wxt.config.ts").is_file() or (project_root / "wxt.config.js").is_file()
+    if manifest_path is not None or has_chromium_framework:
+        browsers.append("chromium")
+
+    bss = manifest.get("browser_specific_settings")
+    has_gecko = isinstance(bss, dict) and isinstance(bss.get("gecko"), dict)
+    if has_gecko or "web-ext" in deps or any("web-ext" in val for val in script_values):
+        browsers.append("firefox")
+
+    has_safari_bss = isinstance(bss, dict) and isinstance(bss.get("safari"), dict)
+    has_xcode = _has_non_ignored_path(project_root, "*.xcodeproj", require_file=False)
+    has_plist = _has_non_ignored_path(project_root, "Info.plist", require_file=True)
+    has_safari_script = any("safari-web-extension-converter" in val for val in script_values)
+    if has_safari_bss or has_xcode or has_plist or has_safari_script:
+        browsers.append("safari")
+
+    return browsers or ["chromium"]
+
+
 def detect_project_ecosystem(
     project_root: Path,
     override_ecosystem: Optional[str] = None,
@@ -308,4 +364,5 @@ def detect_project_ecosystem(
     profile["manifest_file"] = profile["manifest"]
     profile["project_state"] = detect_project_state(project_root)
     profile["contexts"] = detect_contexts(project_root)
+    profile["browsers"] = detect_browsers(project_root, pkg)
     return profile

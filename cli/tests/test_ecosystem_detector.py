@@ -10,6 +10,7 @@ if str(CLI_DIR) not in sys.path:
 
 from extension_spec.detector.ecosystem_detector import (
     ECOSYSTEM_PROFILES,
+    detect_browsers,
     detect_project_ecosystem,
 )
 
@@ -66,6 +67,49 @@ class TestEcosystemDetector(unittest.TestCase):
             self.assertEqual(p_van["ecosystem"], "vanilla-mv3")
             self.assertEqual(p_van["ui_toolkit"], "vanilla")
             self.assertEqual(p_van["version_file"], "manifest.json")
+
+    def test_detect_browsers_chromium_firefox_and_safari(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pkg = {
+                "devDependencies": {"wxt": "^0.19.0", "web-ext": "^8.0.0"},
+                "scripts": {"safari": "xcrun safari-web-extension-converter dist/safari"},
+            }
+            (root / "package.json").write_text(json.dumps(pkg), encoding="utf-8")
+            (root / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "manifest_version": 3,
+                        "name": "Multi",
+                        "version": "1.0.0",
+                        "browser_specific_settings": {"gecko": {"id": "multi@example.com"}},
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            self.assertEqual(detect_browsers(root, pkg), ["chromium", "firefox", "safari"])
+            profile = detect_project_ecosystem(root)
+            self.assertEqual(profile["browsers"], ["chromium", "firefox", "safari"])
+
+    def test_detect_browsers_safari_via_info_plist_and_ignores_node_modules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "manifest.json").write_text(
+                json.dumps({"manifest_version": 3, "name": "Demo", "version": "1.0.0"}),
+                encoding="utf-8",
+            )
+            ignored = root / "node_modules" / "some-pkg"
+            ignored.mkdir(parents=True)
+            (ignored / "Info.plist").write_text("<plist><dict></dict></plist>", encoding="utf-8")
+
+            self.assertEqual(detect_browsers(root, {}), ["chromium"])
+
+            safari_dir = root / "safari" / "App"
+            safari_dir.mkdir(parents=True)
+            (safari_dir / "Info.plist").write_text("<plist><dict></dict></plist>", encoding="utf-8")
+
+            self.assertEqual(detect_browsers(root, {}), ["chromium", "safari"])
 
 
 if __name__ == "__main__":

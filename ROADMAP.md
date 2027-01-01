@@ -67,7 +67,7 @@ Este plan organiza la construcción incremental de `extension-spec` desde `v0.1.
   - `REQ-FW-010` *(P2 / MINOR / `v1.2.0`)*: Suites ejecutables de referencia (unitarias `Vitest` + E2E `Playwright --load-extension`) en `examples/sample-wxt-extension/` y `examples/sample-vanilla-mv3-extension/`.
 - **Criterio de Salida:** Ambos pilotos pasan `espec check` con cruce de permisos, XSS y presupuestos de bundle en verde.
 
-### Fase 7 — Extensión Safari, Native Messaging y APIs MV3 Avanzadas (`v1.3.0`) *(Pendiente — Wave 7)*
+### Fase 7 — Extensión Safari, Native Messaging y APIs MV3 Avanzadas (`v1.3.0`) *(Completada en Wave 7)*
 - **Objetivo:** Ampliar cobertura cross-browser a Safari y contratos MV3 especializados sin romper compatibilidad `v1.0.0`.
 - **Requerimientos del Backlog:**
   - `REQ-FW-011` *(P2 / MINOR / `v1.3.0`)*: Soporte de **Safari Web Extensions** (`safari-web-extension-converter` / wrapper Xcode) en `packaging-and-store-release.schema.json`, `ecosystem_detector.py` y `version_extractor.py`.
@@ -90,4 +90,4 @@ Este plan organiza la construcción incremental de `extension-spec` desde `v0.1.
 | **Wave 4** *(Fase 4 — Completada)* | `v1.0.0` | `feat/wave-4-pilots-guides-ci` | `W4-A`, `W4-B`, `W4-C`, `W4-Audit` | **W4-A:** `examples/sample-wxt-extension/`<br>**W4-B:** `examples/sample-vanilla-mv3-extension/`<br>**W4-C:** `guides/`, `.github/workflows/`, `cli/tests/test_packaging_and_e2e.py` | 2/2 pilotos sin warnings + `bump_version.py --check` + CI build |
 | **Wave 5** *(Fase 5 — Completada)* | `v1.1.0` | `feat/wave-5-guardrails-parity` | `W5-A` (Validadores), `W5-B` (Seguridad), `W5-C` (Ergonomía CLI), `W5-Audit` | **W5-A:** `validator/schema_validator.py`, `commands/check_cmd.py`<br>**W5-B:** `security/{local_audit,secret_scanner}.py`<br>**W5-C:** `commands/{init,update,bootstrap,resolve}_cmd.py` + `cli/tests/` | Pruebas de regresión y paridad pasando al 100% |
 | **Wave 6** *(Fase 6 — Completada)* | `v1.2.0` | `feat/wave-6-mv3-intelligence` | `W6-A` (Permisos/Bus/XSS), `W6-B` (Bundle/Manifest WXT), `W6-C` (Tests en Pilotos), `W6-Audit` | **W6-A:** `validator/boundary_checker.py`, `commands/check_cmd.py`<br>**W6-B:** `validator/schema_validator.py`, `detector/`<br>**W6-C:** `examples/sample-*/tests/` | Pilotos con pruebas unit/E2E y cruce MV3 en verde |
-| **Wave 7** *(Fase 7 — Pendiente)* | `v1.3.0` | `feat/wave-7-safari-and-advanced-mv3` | `W7-A` (Safari), `W7-B` (Native Messaging / DNR), `W7-Audit` | **W7-A:** `detector/`, `schemas/technical/packaging-and-store-release.schema.json`<br>**W7-B:** `schemas/technical/`, `templates/` | Tests Safari y esquemas MV3 avanzados en verde |
+| **Wave 7** *(Fase 7 — Completada)* | `v1.3.0` | `feat/wave-7-safari-and-advanced-mv3` | `W7-A` (Safari), `W7-B` (Native Messaging / DNR), `W7-Audit` | **W7-A:** `detector/`, `schemas/technical/packaging-and-store-release.schema.json`<br>**W7-B:** `schemas/technical/`, `templates/` | Tests Safari y esquemas MV3 avanzados en verde |

@@ -401,6 +401,101 @@ build_pipeline:
             self.assertEqual(len(warns), 1)
             self.assertIn("sourcemap", warns[0])
 
+    def test_native_messaging_hosts_schema_positive_and_negative(self) -> None:
+        schema = load_json_schema("technical/extension-architecture.schema.json")
+        assert schema is not None
+        base_doc = {
+            "artifact_type": "extension-architecture",
+            "execution_contexts": [
+                {
+                    "context": "background",
+                    "entrypoint": "src/background.ts",
+                    "dom_access": False,
+                    "persistence_access": True,
+                }
+            ],
+            "message_bus": [
+                {
+                    "message_type": "SYNC_STATE",
+                    "source": "popup",
+                    "target": "background",
+                    "transport": "runtime.sendMessage",
+                }
+            ],
+            "boundary_rules": {
+                "pure_domain_dir": "src/domain",
+                "adapters_dir": "src/adapters",
+                "no_chrome_in_domain": True,
+                "no_dom_in_worker": True,
+            },
+        }
+        self.assertEqual(validate_against_schema(base_doc, schema), [])
+
+        valid_doc = dict(base_doc)
+        valid_doc["native_messaging_hosts"] = [
+            {
+                "host_name": "com.example.host",
+                "allowed_origins": ["chrome-extension://abcdefghijklmnop/"],
+                "message_schema": "src/contracts/native-host.schema.json",
+                "bidirectional": True,
+            }
+        ]
+        self.assertEqual(validate_against_schema(valid_doc, schema), [])
+
+        invalid_doc = dict(base_doc)
+        invalid_doc["native_messaging_hosts"] = [
+            {
+                "host_name": "com.example.host",
+                "allowed_origins": [],
+                "bidirectional": "yes",
+            }
+        ]
+        errs = validate_against_schema(invalid_doc, schema)
+        self.assertGreaterEqual(len(errs), 1)
+
+    def test_declarative_net_request_and_user_scripts_schema(self) -> None:
+        schema = load_json_schema("technical/permissions-and-security.schema.json")
+        assert schema is not None
+        base_doc = {
+            "artifact_type": "permissions-and-security",
+            "permissions": [
+                {
+                    "name": "declarativeNetRequest",
+                    "mode": "required",
+                    "justification": "Bloqueo declarativo de rastreadores",
+                }
+            ],
+            "host_permissions": [],
+            "csp_policy": {
+                "extension_pages": "script-src 'self'; object-src 'self'",
+                "remote_code_forbidden": True,
+            },
+            "security_controls": {
+                "dom_sanitization": "DOMPurify strict",
+                "token_storage": "chrome.storage.session",
+                "secret_policy": "Sin secretos en bundle",
+            },
+        }
+        self.assertEqual(validate_against_schema(base_doc, schema), [])
+
+        valid_doc = dict(base_doc)
+        valid_doc["declarative_net_request"] = {
+            "ruleset_ids": ["ruleset_1"],
+            "resource_types": ["script", "xmlhttprequest"],
+            "max_static_rules": 5000,
+        }
+        valid_doc["user_scripts_enabled"] = False
+        self.assertEqual(validate_against_schema(valid_doc, schema), [])
+
+        invalid_doc = dict(base_doc)
+        invalid_doc["declarative_net_request"] = {
+            "ruleset_ids": ["ruleset_1"],
+            "max_static_rules": -1,
+        }
+        invalid_doc["user_scripts_enabled"] = "false"
+        errs = validate_against_schema(invalid_doc, schema)
+        self.assertGreaterEqual(len(errs), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
