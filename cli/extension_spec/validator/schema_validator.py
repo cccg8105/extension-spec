@@ -1,0 +1,402 @@
+import json
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+
+def locate_framework_asset(subdir: str) -> Optional[Path]:
+    """Localiza templates/, harnesses/ o schemas/ en repo editable o paquete instalado."""
+    validator_dir = Path(__file__).resolve().parent
+    pkg_dir = validator_dir.parent
+    repo_root = pkg_dir.parent.parent
+    for cand in (repo_root / subdir, pkg_dir / subdir):
+        if cand.exists():
+            return cand
+    return None
+
+
+def load_json_schema(schema_rel_path: str) -> Optional[Dict[str, Any]]:
+    """Carga un esquema JSON desde schemas/ relativo a su raiz."""
+    schemas_dir = locate_framework_asset("schemas")
+    if not schemas_dir:
+        return None
+    target = schemas_dir / schema_rel_path
+    if not target.exists():
+        return None
+    try:
+        return json.loads(target.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def _strip_inline_comment(raw: str) -> str:
+    val = raw.strip()
+    if not val:
+        return ""
+    if val[0] in ('"', "'"):
+        quote = val[0]
+        idx = 1
+        while idx < len(val):
+            if val[idx] == quote and val[idx - 1] != "\\":
+                return val[: idx + 1]
+            idx += 1
+        return val
+    return re.split(r"\s+#", val, maxsplit=1)[0].strip()
+
+
+def _parse_scalar(raw: str) -> Any:
+    val = _strip_inline_comment(raw)
+    if not val:
+        return ""
+    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+        return val[1:-1]
+    low = val.lower()
+    if low == "true":
+        return True
+    if low == "false":
+        return False
+    if low in ("null", "none", "~"):
+        return None
+    if val.startswith("[") and val.endswith("]"):
+        inner = val[1:-1].strip()
+        if not inner:
+            return []
+        return [_parse_scalar(item) for item in inner.split(",") if item.strip()]
+    if re.fullmatch(r"-?\d+", val):
+        return int(val)
+    if re.fullmatch(r"-?\d+\.\d+", val):
+        return float(val)
+    return val
+
+
+def parse_yaml_frontmatter(md_text: str) -> Tuple[Dict[str, Any], str, bool]:
+    """Parsea cabecera YAML Frontmatter (escalares, listas, dicts y bloques literales)."""
+    clean_text = md_text.lstrip("\ufeff")
+    match = re.match(r"\A---\s*\r?\n(.*?)\r?\n---\s*(?:\r?\n|$)(.*)", clean_text, re.DOTALL)
+    if not match:
+        return {}, clean_text, False
+
+    raw_yaml = match.group(1)
+    body = match.group(2)
+    data: Dict[str, Any] = {}
+    lines = raw_yaml.splitlines()
+    idx = 0
+
+    while idx < len(lines):
+        line = lines[idx]
+        if not line.strip() or line.lstrip().startswith("#"):
+            idx += 1
+            continue
+
+        kv_match = re.match(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$", line)
+        if not kv_match:
+            idx += 1
+            continue
+
+        key = kv_match.group(1)
+        val_part = _strip_inline_comment(kv_match.group(2))
+
+        if val_part in ("|", ">"):
+            block_lines: List[str] = []
+            idx += 1
+            while idx < len(lines):
+                nxt = lines[idx]
+                if nxt.strip() == "":
+                    block_lines.append("")
+                    idx += 1
+                    continue
+                if nxt[0] in (" ", "\t"):
+                    block_lines.append(nxt.lstrip())
+                    idx += 1
+                else:
+                    break
+            data[key] = "\n".join(block_lines).strip()
+            continue
+
+        if val_part != "":
+            data[key] = _parse_scalar(val_part)
+            idx += 1
+            continue
+
+        # Nested list or dict
+        idx += 1
+        nested_items: List[Any] = []
+        nested_dict: Dict[str, Any] = {}
+        mode: Optional[str] = None
+        current_item_dict: Optional[Dict[str, Any]] = None
+
+        while idx < len(lines):
+            nxt = lines[idx]
+            if not nxt.strip() or nxt.lstrip().startswith("#"):
+                idx += 1
+                continue
+            if nxt[0] not in (" ", "\t"):
+                break
+            stripped = nxt.strip()
+            indent = len(nxt) - len(nxt.lstrip(" "))
+
+            if stripped.startswith("- "):
+                if mode is None:
+                    mode = "list"
+                item_raw = stripped[2:].strip()
+                item_kv = re.match(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$", item_raw)
+                if item_kv:
+                    current_item_dict = {item_kv.group(1): _parse_scalar(item_kv.group(2))}
+                    nested_items.append(current_item_dict)
+                else:
+                    current_item_dict = None
+                    nested_items.append(_parse_scalar(item_raw))
+                idx += 1
+                continue
+
+            sub_kv = re.match(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$", stripped)
+            if sub_kv:
+                if mode == "list" and current_item_dict is not None and indent >= 4:
+                    s_key = sub_kv.group(1)
+                    s_val = _strip_inline_comment(sub_kv.group(2))
+                    if s_val == "":
+                        # nested list inside list item dict
+                        sub_list: List[Any] = []
+                        idx += 1
+                        while idx < len(lines):
+                            sub_nxt = lines[idx]
+                            if not sub_nxt.strip():
+                                idx += 1
+                                continue
+                            sub_indent = len(sub_nxt) - len(sub_nxt.lstrip(" "))
+                            if sub_indent > indent and sub_nxt.strip().startswith("- "):
+                                sub_list.append(_parse_scalar(sub_nxt.strip()[2:]))
+                                idx += 1
+                            else:
+                                break
+                        current_item_dict[s_key] = sub_list
+                        continue
+                    current_item_dict[s_key] = _parse_scalar(s_val)
+                    idx += 1
+                    continue
+
+                if mode is None:
+                    mode = "dict"
+                if mode == "dict":
+                    d_key = sub_kv.group(1)
+                    d_val = _strip_inline_comment(sub_kv.group(2))
+                    if d_val == "":
+                        sub_list_d: List[Any] = []
+                        idx += 1
+                        while idx < len(lines):
+                            sub_nxt = lines[idx]
+                            if not sub_nxt.strip():
+                                idx += 1
+                                continue
+                            sub_indent = len(sub_nxt) - len(sub_nxt.lstrip(" "))
+                            if sub_indent > indent and sub_nxt.strip().startswith("- "):
+                                sub_list_d.append(_parse_scalar(sub_nxt.strip()[2:]))
+                                idx += 1
+                            else:
+                                break
+                        nested_dict[d_key] = sub_list_d
+                        continue
+                    nested_dict[d_key] = _parse_scalar(d_val)
+                    idx += 1
+                    continue
+            idx += 1
+
+        if mode == "list":
+            data[key] = nested_items
+        elif mode == "dict":
+            data[key] = nested_dict
+        else:
+            data[key] = []
+
+    return data, body, True
+
+
+def _matches_single_type(val: Any, expected_type: str) -> bool:
+    if expected_type == "object":
+        return isinstance(val, dict)
+    if expected_type == "array":
+        return isinstance(val, list)
+    if expected_type == "string":
+        return isinstance(val, str)
+    if expected_type == "boolean":
+        return isinstance(val, bool)
+    if expected_type == "integer":
+        return isinstance(val, int) and not isinstance(val, bool)
+    if expected_type == "number":
+        return isinstance(val, (int, float)) and not isinstance(val, bool)
+    if expected_type == "null":
+        return val is None
+    return True
+
+
+def _check_json_type(val: Any, expected_type: Any) -> bool:
+    allowed = expected_type if isinstance(expected_type, list) else [expected_type]
+    return any(_matches_single_type(val, t) for t in allowed)
+
+
+def _schema_allows_null(schema: Dict[str, Any]) -> bool:
+    expected = schema.get("type")
+    if expected == "null":
+        return True
+    if isinstance(expected, list):
+        return "null" in expected
+    return False
+
+
+def validate_against_schema(data: Any, schema: Dict[str, Any], path: str = "$") -> List[str]:
+    """Validador JSON Schema Draft-07 en stdlib sin dependencias."""
+    errors: List[str] = []
+
+    expected_type = schema.get("type")
+    if expected_type and not _check_json_type(data, expected_type):
+        errors.append(f"{path}: se esperaba tipo '{expected_type}', se obtuvo '{type(data).__name__}'")
+        return errors
+
+    if "enum" in schema and data not in schema["enum"]:
+        errors.append(f"{path}: valor '{data}' no permitido; valores validos: {schema['enum']}")
+
+    if isinstance(data, str):
+        min_len = schema.get("minLength")
+        if min_len is not None and len(data.strip()) < min_len:
+            errors.append(
+                f"{path}: longitud minima requerida {min_len} caracteres (actual: {len(data.strip())})"
+            )
+        pat = schema.get("pattern")
+        if pat and not re.search(pat, data):
+            errors.append(f"{path}: '{data}' no cumple patron '{pat}'")
+
+    if isinstance(data, dict):
+        props = schema.get("properties", {})
+        for req_key in schema.get("required", []):
+            allows_null = _schema_allows_null(props.get(req_key, {}))
+            if (
+                req_key not in data
+                or (data[req_key] is None and not allows_null)
+                or data[req_key] == ""
+            ):
+                errors.append(f"{path}.{req_key}: campo obligatorio ausente o vacio")
+
+        for k, subschema in props.items():
+            if k in data and data[k] is not None:
+                errors.extend(validate_against_schema(data[k], subschema, f"{path}.{k}"))
+
+    if isinstance(data, list) and "items" in schema:
+        item_schema = schema["items"]
+        for idx, item in enumerate(data):
+            errors.extend(validate_against_schema(item, item_schema, f"{path}[{idx}]"))
+
+    return errors
+
+
+def check_revision_history_rolling_window(md_text: str, max_rows: int = 3) -> Optional[str]:
+    """Verifica que ## Historial de Revisiones no exceda max_rows filas de datos."""
+    m = re.search(r"(?m)^##\s+Historial de Revisiones\s*$", md_text)
+    if not m:
+        return None
+    section = md_text[m.end() :]
+    next_heading = re.search(r"(?m)^##\s+", section)
+    if next_heading:
+        section = section[: next_heading.start()]
+    rows = [
+        ln
+        for ln in section.splitlines()
+        if ln.strip().startswith("|")
+        and not re.match(r"^\|\s*:?---", ln.strip())
+        and "Fecha" not in ln
+    ]
+    if len(rows) > max_rows:
+        return f"Rolling Window excedido en Historial de Revisiones: {len(rows)} > {max_rows} filas"
+    return None
+
+
+def validate_manifest_mv3(project_root: Path) -> Tuple[List[str], List[str]]:
+    """Valida estaticamente manifest.json (MV3, CSP segura y permisos acotados)."""
+    errors: List[str] = []
+    warnings: List[str] = []
+
+    manifest_path: Optional[Path] = None
+    for rel in ("manifest.json", "public/manifest.json", "src/manifest.json"):
+        cand = project_root / rel
+        if cand.is_file():
+            manifest_path = cand
+            break
+
+    if not manifest_path:
+        # Frameworks como WXT o Plasmo pueden generar manifest.json en build
+        return errors, warnings
+
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8", errors="ignore"))
+    except Exception as exc:
+        errors.append(f"{manifest_path.relative_to(project_root).as_posix()}: JSON invalido ({exc})")
+        return errors, warnings
+
+    if not isinstance(manifest, dict):
+        errors.append("manifest.json debe ser un objeto JSON")
+        return errors, warnings
+
+    if manifest.get("manifest_version") != 3:
+        errors.append("manifest.json debe declarar 'manifest_version': 3")
+
+    csp = manifest.get("content_security_policy")
+    if isinstance(csp, dict):
+        pages_csp = str(csp.get("extension_pages") or "")
+        if "unsafe-eval" in pages_csp or "http://" in pages_csp or "https://" in pages_csp:
+            errors.append("CSP MV3 invalida: prohibido 'unsafe-eval' o origenes remotos en extension_pages")
+    elif isinstance(csp, str):
+        errors.append("MV3 requiere content_security_policy como objeto { extension_pages }, no string")
+
+    host_perms = manifest.get("host_permissions") or []
+    if isinstance(host_perms, list):
+        broad = [p for p in host_perms if p in ("<all_urls>", "*://*/*", "http://*/*", "https://*/*")]
+        if broad:
+            warnings.append(
+                f"host_permissions amplios detectados ({broad}); verifica justificacion en docs/technical/permissions-and-security.md"
+            )
+
+    war = manifest.get("web_accessible_resources") or []
+    if isinstance(war, list):
+        for entry in war:
+            if isinstance(entry, dict) and "<all_urls>" in (entry.get("matches") or []):
+                warnings.append(
+                    "web_accessible_resources expone recursos a <all_urls>; acota matches para prevenir fingerprinting"
+                )
+
+    return errors, warnings
+
+
+def export_w3c_dtcg_tokens(tokens_md_path: Path, out_json_path: Path) -> bool:
+    """Exporta semantic_colors y typography de tokens-and-themes.md a formato W3C DTCG."""
+    if not tokens_md_path.is_file():
+        return False
+    data, _, ok = parse_yaml_frontmatter(tokens_md_path.read_text(encoding="utf-8", errors="ignore"))
+    if not ok:
+        return False
+
+    dtcg: Dict[str, Any] = {"$schema": "https://design-tokens.github.io/community-group/format/"}
+    colors_group: Dict[str, Any] = {}
+    for item in data.get("semantic_colors", []):
+        if isinstance(item, dict) and "token" in item:
+            tok = str(item["token"])
+            colors_group[tok] = {
+                "$type": "color",
+                "$value": item.get("light_hex", "#000000"),
+                "$extensions": {
+                    "dark": item.get("dark_hex", "#FFFFFF"),
+                },
+                "$description": item.get("role", ""),
+            }
+    if colors_group:
+        dtcg["color"] = colors_group
+
+    typo = data.get("typography", {})
+    if isinstance(typo, dict) and typo:
+        dtcg["typography"] = {
+            k: {"$type": "fontFamily", "$value": v}
+            for k, v in typo.items()
+            if isinstance(v, str)
+        }
+
+    out_json_path.parent.mkdir(parents=True, exist_ok=True)
+    out_json_path.write_text(json.dumps(dtcg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return True

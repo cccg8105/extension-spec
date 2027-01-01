@@ -1,0 +1,1 @@
+Ejecuta el flujo completo de cierre: pruebas, `/code-review`, compuerta `Pre-Resolve`, `graphify update` (si aplica), `espec check --strict-tokens --check-boundaries --check-manifest` y `espec resolve`.

@@ -22,7 +22,7 @@ Este plan organiza la construcción incremental de `extension-spec` desde `v0.1.
   - `templates/.spec/config.yaml` y guías normativas en `templates/.spec/templates/`.
 - **Criterio de Salida:** 9/9 esquemas validados en Draft-07 puro y auditados sin contradicciones por `W1-Audit`.
 
-### Fase 2 — Activos del Agente: Blueprints, Prompts, Skills, Hooks y Harnesses (`v0.3.0-alpha.1`) *(Wave 2 - Parte A)*
+### Fase 2 — Activos del Agente: Blueprints, Prompts, Skills, Hooks y Harnesses (`v0.3.0-alpha.1`) *(Completada en Wave 2)*
 - **Objetivo:** Completar todos los documentos base, blueprints, prompts, skills, hooks multi-formato y adaptadores de IDE/CLI.
 - **Entregables:**
   - Documentos base en `templates/.spec/docs/` y blueprints en `templates/.spec/templates/` (incluyendo `_template_change_spec.md`, `_template_e2e_extension_test.md`, `_template_arch_test.md`).
@@ -31,7 +31,7 @@ Este plan organiza la construcción incremental de `extension-spec` desde `v0.1.
   - Adaptadores en `harnesses/` (`antigravity`, `claude`, `cursor`, `grok`, `windsurf`), hooks `spec_backlog_guard.py` + `spec_stop_check.py`, hook `pre-commit` y workflow CI consumidor `extension-spec-check.yml`.
 - **Criterio de Salida:** Consistencia total de placeholders, cero emojis, scripts de hooks con LF y paridad entre `AGENTS.md`, skills y harnesses.
 
-### Fase 3 — Motor CLI Determinista en Python Stdlib (`v0.4.0-alpha.1`) *(Waves 2 y 3)*
+### Fase 3 — Motor CLI Determinista en Python Stdlib (`v0.4.0-alpha.1`) *(Parte 1 completada en Wave 2; Parte 2 en Wave 3)*
 - **Objetivo:** Implementar el paquete `cli/extension_spec/` (`extension-spec` / `espec`) 100% en biblioteca estándar de Python `>=3.9` y su suite `unittest`.
 - **Entregables:**
   - *(Wave 2 - Parte B)* `common.py`, `detector/ecosystem_detector.py` (7 frameworks + 6 toolkits UI + `empty`/`scaffold`/`brownfield`), `detector/version_extractor.py` (sincronización `package.json` + `manifest.json` + `wxt.config.*` + `.spec/config.yaml`), `validator/schema_validator.py` (Draft-07 + validación estática de `manifest.json` MV3 + W3C DTCG), `validator/boundary_checker.py`, `security/secret_scanner.py` y `security/local_audit.py`.

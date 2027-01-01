@@ -1,0 +1,19 @@
+name: extension-spec-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  spec-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install extension-spec
+        run: pip install git+https://github.com/cccg8105/extension-spec.git
+      - name: Run extension-spec checks
+        run: espec check --strict-tokens --check-boundaries --check-manifest --strict-backlog
