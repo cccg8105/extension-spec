@@ -23,6 +23,12 @@ flowchart TD
     PRE --> CLOSE(["12. espec check --strict-tokens --check-boundaries --check-manifest -> espec resolve --bump"])
 ```
 
+## Backlog `single-file` vs `--per-file` y Cálculo del Próximo Bump SemVer
+
+- **`single-file` (por defecto):** registra cada `REQ-EXT-*` inline en `docs/backlog/pending.md`. Ideal para flujos secuenciales o equipos pequeños.
+- **`--per-file` (alias `--multi-file` o `backlog.mode: multi-file`):** crea cada requerimiento en `docs/backlog/items/REQ-EXT-*.md` para evitar conflictos de merge cuando múltiples agentes o ramas trabajan en paralelo.
+- **Bloque `<!-- SYNC:ITEMS:START/END -->` en `pending.md`:** `espec req:new`, `espec sync` y `espec resolve` mantienen sincronizado este bloque agrupando ítems inline y de `items/` por `## Milestone vX.Y.Z` (SemVer ascendente) y calculando el **Impacto Máximo Agregado** (`MAJOR` > `MINOR` > `PATCH`) por Milestone, que determina el bump SemVer al ejecutar `espec resolve --bump`.
+
 ## Defensa en Profundidad (`PreToolUse` -> `Stop` -> `pre-commit` -> CI)
 
 1. **`PreToolUse` (`spec_backlog_guard.py`):** invoca `espec check --guard-path` antes de editar código fuente y bloquea (`deny` o `ask` en `.spec/config.yaml`) si falta un `REQ-EXT-*` activo con `Versión Objetivo` SemVer válida.

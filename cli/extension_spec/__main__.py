@@ -60,7 +60,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_req.add_argument("--with-change-spec", action="store_true", help="Genera docs/backlog/changes/REQ-EXT-*.md")
     p_req.add_argument("--scaffold-specs", action="store_true", help="Crea borradores UC/UF si no existen")
     p_req.add_argument("--from-audit", default=None, help="Promueve un hallazgo AUDIT-EXT-*")
-    p_req.add_argument("--multi-file", action="store_true", help="Escribe en docs/backlog/items/REQ-EXT-*.md")
+    p_req.add_argument(
+        "--per-file",
+        "--multi-file",
+        dest="per_file",
+        action="store_true",
+        default=None,
+        help="Escribe en docs/backlog/items/REQ-EXT-*.md",
+    )
 
     p_sync = sub.add_parser("sync", help="Sincroniza indices de backlog, funcional, diseno y exporta tokens.")
     p_sync.add_argument("--dir", default=".", help="Directorio del proyecto consumidor")
@@ -128,7 +135,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             with_change_spec=args.with_change_spec,
             scaffold_specs=args.scaffold_specs,
             from_audit=args.from_audit,
-            multi_file=args.multi_file,
+            per_file=args.per_file,
         )
     if args.command == "sync":
         return run_sync(project_root=project_root, export_tokens=args.export_tokens)

@@ -16,6 +16,16 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Unreleased]
 
+### Added
+- Soporte `--per-file` (alias `--multi-file`, `dest="per_file"`, `default=None`) en `espec req:new` con fallback a `backlog.mode: multi-file` en `.spec/config.yaml` y ejecución automática de `espec sync`.
+- Bloque gestionado `<!-- SYNC:ITEMS:START --> ... <!-- SYNC:ITEMS:END -->` en `docs/backlog/pending.md` generado por `espec sync`, agrupado por `## Milestone vX.Y.Z` en orden SemVer ascendente, con enlaces relativos `[REQ-EXT-...](items/REQ-EXT-....md)` e Impacto Máximo Agregado (`MAJOR` > `MINOR` > `PATCH`) por Milestone.
+- Verificación en `espec check` para detectar ítems en `docs/backlog/items/REQ-EXT-*.md` ausentes de `<!-- SYNC:ITEMS:START/END -->` en `pending.md` (`[WARN]` por defecto, `[ERROR]` con `--strict-backlog`).
+- Backlog propio del framework en `docs/backlog/pending.md`, `docs/backlog/index.md` y `docs/backlog/changelog.md` para `v1.4.0`.
+- Suite `cli/tests/test_per_file_and_pending_sync.py` cubriendo `--per-file`, agrupación SemVer e impacto máximo, `resolve` y detección de desincronización en `check`.
+
+### Changed
+- Actualización de `templates/.spec/docs/backlog/pending.md`, `agent-prompts/AGENTS.md`, `agent-prompts/commands/03_create_requirement.md`, `templates/.spec/skills/extension-spec/SKILL.md`, `guides/03-daily-workflow-two-speeds.md` y `guides/04-cli-harnesses-and-contracts.md` documentando `single-file` vs `--per-file` y el cálculo del próximo bump SemVer desde `SYNC:ITEMS`.
+
 ---
 
 ## [1.3.0] - 2027-01-01
