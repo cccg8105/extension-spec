@@ -1,8 +1,39 @@
 import re
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 from extension_spec.validator.schema_validator import export_w3c_dtcg_tokens, parse_yaml_frontmatter
+
+SYNC_ITEMS_START = "<!-- SYNC:ITEMS:START -->"
+SYNC_ITEMS_END = "<!-- SYNC:ITEMS:END -->"
+IMPACT_RANK: Dict[str, int] = {"MAJOR": 3, "MINOR": 2, "PATCH": 1}
+
+
+def _normalize_milestone(version: str) -> str:
+    ver = (version or "").strip()
+    if not ver or ver == "-":
+        return "Sin Milestone"
+    return ver if ver.startswith("v") else f"v{ver}"
+
+
+def _semver_sort_key(milestone_label: str) -> Tuple[int, int, int, int, int, int, str]:
+    ver = milestone_label.strip().lstrip("vV")
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$", ver)
+    if m:
+        pre_map = {"alpha": 0, "beta": 1, "rc": 2}
+        pre_rank = pre_map.get(m.group(4), 3) if m.group(4) else 3
+        pre_num = int(m.group(5)) if m.group(5) else 0
+        return (0, int(m.group(1)), int(m.group(2)), int(m.group(3)), pre_rank, pre_num, milestone_label)
+    return (1, 0, 0, 0, 0, 0, milestone_label)
+
+
+def _strip_sync_items_block(raw: str) -> str:
+    return re.sub(
+        rf"{re.escape(SYNC_ITEMS_START)}.*?{re.escape(SYNC_ITEMS_END)}",
+        "",
+        raw,
+        flags=re.DOTALL,
+    )
 
 
 def _collect_functional_rows(directory: Path, prefix: str) -> List[Dict[str, str]]:
@@ -42,6 +73,9 @@ def collect_backlog_items(project_root: Path) -> List[Dict[str, str]]:
     req_hdr_re = re.compile(r"^###\s+(REQ-EXT-[A-Z0-9]+-\d{3,})\s*:\s*(.+)$")
     for src in sources:
         raw = src.read_text(encoding="utf-8", errors="ignore")
+        if src == pending:
+            raw = _strip_sync_items_block(raw)
+        source_label = "inline" if src == pending else f"items/{src.name}"
         current: Dict[str, str] = {}
         for line in raw.splitlines():
             m = req_hdr_re.match(line.strip())
@@ -56,6 +90,7 @@ def collect_backlog_items(project_root: Path) -> List[Dict[str, str]]:
                     "scope": "full-feature",
                     "version": "-",
                     "status": "Pendiente",
+                    "source": source_label,
                 }
                 continue
             if not current:
@@ -79,10 +114,98 @@ def collect_backlog_items(project_root: Path) -> List[Dict[str, str]]:
     return items
 
 
+def _render_sync_items_block(backlog_items: List[Dict[str, str]]) -> str:
+    if not backlog_items:
+        return "\n".join(
+            [
+                SYNC_ITEMS_START,
+                "_Sin requerimientos activos sincronizados._",
+                SYNC_ITEMS_END,
+            ]
+        )
+
+    grouped: Dict[str, List[Dict[str, str]]] = {}
+    for item in backlog_items:
+        ms = _normalize_milestone(item.get("version", "-"))
+        grouped.setdefault(ms, []).append(item)
+
+    lines: List[str] = [SYNC_ITEMS_START]
+    for ms in sorted(grouped.keys(), key=_semver_sort_key):
+        group_items = grouped[ms]
+        max_impact = max(
+            (str(it.get("impact", "PATCH")).upper() for it in group_items),
+            key=lambda imp: IMPACT_RANK.get(imp, 0),
+        )
+        if max_impact not in IMPACT_RANK:
+            max_impact = "PATCH"
+        ms_heading = f"## Milestone {ms}" if ms != "Sin Milestone" else "## Sin Milestone"
+        lines.extend(
+            [
+                ms_heading,
+                "",
+                f"> **Impacto Máximo Agregado (SemVer):** `{max_impact}` ({len(group_items)} ítem(s))",
+                "",
+                "| ID | Título | Prioridad | Impacto | Alcance | Origen |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for it in group_items:
+            source = it.get("source", "inline")
+            if source.startswith("items/"):
+                id_cell = f"[{it['id']}]({source})"
+                origin_cell = f"`{source}`"
+            else:
+                id_cell = it["id"]
+                origin_cell = "`pending.md` (inline)"
+            lines.append(
+                f"| {id_cell} | {it['title']} | {it['priority']} | {it['impact']} | {it['scope']} | {origin_cell} |"
+            )
+        lines.append("")
+
+    lines.append(SYNC_ITEMS_END)
+    return "\n".join(lines)
+
+
+def _sync_pending_md(project_root: Path, backlog_items: List[Dict[str, str]]) -> None:
+    pending_path = project_root / "docs" / "backlog" / "pending.md"
+    rendered_block = _render_sync_items_block(backlog_items)
+
+    if not pending_path.is_file():
+        if not backlog_items:
+            return
+        pending_path.parent.mkdir(parents=True, exist_ok=True)
+        pending_path.write_text(
+            f"# Backlog Activo (`REQ-EXT-*`)\n\n{rendered_block}\n",
+            encoding="utf-8",
+        )
+        return
+
+    raw = pending_path.read_text(encoding="utf-8", errors="ignore")
+    if SYNC_ITEMS_START in raw and SYNC_ITEMS_END in raw:
+        updated = re.sub(
+            rf"{re.escape(SYNC_ITEMS_START)}.*?{re.escape(SYNC_ITEMS_END)}",
+            lambda _m: rendered_block,
+            raw,
+            count=1,
+            flags=re.DOTALL,
+        )
+    else:
+        ms_match = re.search(r"(?m)^##\s+Milestone\s+", raw)
+        if ms_match:
+            before = raw[: ms_match.start()].rstrip()
+            after = raw[ms_match.start() :].lstrip("\r\n")
+            updated = f"{before}\n\n{rendered_block}\n\n{after}"
+        else:
+            updated = raw.rstrip() + f"\n\n{rendered_block}\n"
+
+    pending_path.write_text(updated.rstrip() + "\n", encoding="utf-8")
+
+
 def run_sync(project_root: Path, export_tokens: bool = False) -> int:
     """Sincroniza indices de backlog, funcional, diseno y exporta tokens W3C DTCG."""
-    # 1. Backlog index
+    # 1. Backlog index & pending.md SYNC:ITEMS
     backlog_items = collect_backlog_items(project_root)
+    _sync_pending_md(project_root, backlog_items)
     backlog_lines = [
         "# Índice del Backlog",
         "",

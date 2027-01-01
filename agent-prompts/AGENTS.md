@@ -5,8 +5,10 @@ Este proyecto (`{{PROJECT_NAME}}`) utiliza **extension-spec** para gobernar exte
 ## 1. Modelo de 3 Capas y Regla "Enriquecer antes de crear"
 
 1. **Capa 1 — Documentos Vivos:** `docs/functional/user-flows/UF-*.md`, `docs/functional/use-cases/UC-*.md`, `docs/design/tokens-and-themes.md`, `docs/technical/*.md`.
-2. **Capa 2 — Backlog:** `docs/backlog/pending.md` (o `items/REQ-EXT-*.md`) y `docs/backlog/changelog.md`.
+2. **Capa 2 — Backlog:** `docs/backlog/pending.md` (modo `single-file` por defecto, o vista consolidada con `<!-- SYNC:ITEMS:START/END -->`), `docs/backlog/items/REQ-EXT-*.md` (modo `--per-file` / `backlog.mode: multi-file`) y `docs/backlog/changelog.md`.
 3. **Capa 3 — Detalle de Cambio:** `docs/backlog/changes/REQ-EXT-*.md` (`--with-change-spec`).
+
+Usa `--per-file` (alias `--multi-file`) cuando varios agentes o ramas trabajen requerimientos en paralelo para evitar conflictos de merge en `pending.md`, y `single-file` para cambios rápidos o secuenciales. El bloque gestionado `<!-- SYNC:ITEMS:START/END -->` dentro de `docs/backlog/pending.md` agrupa los ítems por `## Milestone vX.Y.Z` y calcula el **Impacto Máximo Agregado** (`MAJOR` > `MINOR` > `PATCH`) por Milestone para determinar el próximo bump SemVer.
 
 Antes de crear un nuevo `UF-*` o `UC-*`, consulta `docs/functional/index.md` y enriquece los documentos existentes si el cambio amplía un flujo o regla ya documentada (manteniendo `## Historial de Revisiones` `<= 3` filas).
 

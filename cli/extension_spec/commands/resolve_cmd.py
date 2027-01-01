@@ -13,16 +13,30 @@ def _update_pending_milestones(pending_path: Path, bump_ver: Optional[str]) -> N
     if not pending_path.is_file():
         return
     raw = pending_path.read_text(encoding="utf-8", errors="ignore")
-    matches = list(re.finditer(r"(?m)^##\s+Milestone\s+[^\r\n]+$", raw))
+
+    sync_placeholder = "__EXTENSION_SPEC_SYNC_ITEMS_PLACEHOLDER__"
+    sync_block: Optional[str] = None
+    sync_match = re.search(
+        r"<!--\s*SYNC:ITEMS:START\s*-->.*?<!--\s*SYNC:ITEMS:END\s*-->",
+        raw,
+        flags=re.DOTALL,
+    )
+    if sync_match:
+        sync_block = sync_match.group(0)
+        raw_work = raw[: sync_match.start()] + sync_placeholder + raw[sync_match.end() :]
+    else:
+        raw_work = raw
+
+    matches = list(re.finditer(r"(?m)^##\s+Milestone\s+[^\r\n]+$", raw_work))
     if not matches:
         return
 
-    preamble = raw[: matches[0].start()].rstrip()
+    preamble = raw_work[: matches[0].start()].rstrip()
     sections = []
     for idx, m in enumerate(matches):
         hdr = m.group(0).strip()
-        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
-        body = raw[m.end() : end].strip()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw_work)
+        body = raw_work[m.end() : end].strip()
         sections.append((hdr, body))
 
     non_empty = [
@@ -36,15 +50,23 @@ def _update_pending_milestones(pending_path: Path, bump_ver: Optional[str]) -> N
         if not non_empty:
             non_empty = [(target_hdr, "_Sin requerimientos pendientes aún._")]
         elif not any(hdr == target_hdr for hdr, _ in non_empty):
-            first_hdr, first_body = non_empty[0]
-            non_empty[0] = (target_hdr, first_body)
+            _, first_body = non_empty[0]
+            updated_body = re.sub(
+                r"(?m)^(-\s*\*\*Versi[oó]n Objetivo:\*\*\s*)v?\S+",
+                rf"\g<1>v{bump_ver}",
+                first_body,
+            )
+            non_empty[0] = (target_hdr, updated_body)
     elif not non_empty:
         non_empty = [(sections[0][0], "_Sin requerimientos pendientes aún._")]
 
     rebuilt_parts = [preamble] if preamble else []
     for hdr, body in non_empty:
         rebuilt_parts.append(f"{hdr}\n\n{body}")
-    pending_path.write_text("\n\n".join(rebuilt_parts).rstrip() + "\n", encoding="utf-8")
+    rebuilt = "\n\n".join(rebuilt_parts).rstrip() + "\n"
+    if sync_block is not None:
+        rebuilt = rebuilt.replace(sync_placeholder, sync_block, 1)
+    pending_path.write_text(rebuilt, encoding="utf-8")
 
 
 def _extract_req_block(text: str, req_id: str) -> Optional[str]:

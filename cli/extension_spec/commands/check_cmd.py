@@ -299,8 +299,30 @@ def run_check(
         errors.extend(validate_markdown_links(pending_file, project_root))
     items_dir = project_root / "docs" / "backlog" / "items"
     if items_dir.is_dir():
-        for item_file in sorted(items_dir.glob("REQ-EXT-*.md")):
+        item_files = sorted(items_dir.glob("REQ-EXT-*.md"))
+        for item_file in item_files:
             errors.extend(validate_markdown_links(item_file, project_root))
+
+        if item_files:
+            sync_block = ""
+            if pending_file.is_file():
+                pending_raw = pending_file.read_text(encoding="utf-8", errors="ignore")
+                sync_m = re.search(
+                    r"<!--\s*SYNC:ITEMS:START\s*-->(.*?)<!--\s*SYNC:ITEMS:END\s*-->",
+                    pending_raw,
+                    flags=re.DOTALL,
+                )
+                if sync_m:
+                    sync_block = sync_m.group(1)
+
+            for item_file in item_files:
+                item_id = item_file.stem
+                if not re.search(rf"\b{re.escape(item_id)}\b", sync_block):
+                    msg = (
+                        f"docs/backlog/pending.md: {item_id} (en docs/backlog/items/) no esta "
+                        "sincronizado en el bloque SYNC:ITEMS. Ejecuta 'espec sync'."
+                    )
+                    (errors if strict_backlog else warnings).append(msg)
 
     for item in collect_backlog_items(project_root):
         if item["impact"] in ("MAJOR", "MINOR") and item["scope"] != "permissions-release":

@@ -3,6 +3,7 @@ from datetime import date
 from pathlib import Path
 from typing import List, Optional
 
+from extension_spec.commands.sync_index_cmd import run_sync
 from extension_spec.common import read_config_settings, render_placeholders, slugify
 from extension_spec.validator.schema_validator import locate_framework_asset
 
@@ -33,12 +34,29 @@ def _insert_under_milestone(pending_path: Path, milestone: str, entry_block: str
 
     raw = pending_path.read_text(encoding="utf-8", errors="ignore")
     raw = raw.replace("_Sin requerimientos pendientes aún._\n", "").replace("_Sin requerimientos pendientes aún._", "")
-    header = f"## Milestone {milestone}"
-    if header in raw:
-        idx = raw.index(header) + len(header)
-        updated = raw[:idx] + "\n\n" + entry_block + "\n" + raw[idx:].lstrip("\n")
+
+    sync_placeholder = "__EXTENSION_SPEC_SYNC_ITEMS_PLACEHOLDER__"
+    sync_block: Optional[str] = None
+    sync_match = re.search(
+        r"<!--\s*SYNC:ITEMS:START\s*-->.*?<!--\s*SYNC:ITEMS:END\s*-->",
+        raw,
+        flags=re.DOTALL,
+    )
+    if sync_match:
+        sync_block = sync_match.group(0)
+        raw_work = raw[: sync_match.start()] + sync_placeholder + raw[sync_match.end() :]
     else:
-        updated = raw.rstrip() + f"\n\n{header}\n\n{entry_block}\n"
+        raw_work = raw
+
+    header = f"## Milestone {milestone}"
+    if header in raw_work:
+        idx = raw_work.index(header) + len(header)
+        updated = raw_work[:idx] + "\n\n" + entry_block + "\n" + raw_work[idx:].lstrip("\n")
+    else:
+        updated = raw_work.rstrip() + f"\n\n{header}\n\n{entry_block}\n"
+
+    if sync_block is not None:
+        updated = updated.replace(sync_placeholder, sync_block, 1)
     pending_path.write_text(updated, encoding="utf-8")
 
 
@@ -55,9 +73,10 @@ def run_new_req(
     with_change_spec: bool = False,
     scaffold_specs: bool = False,
     from_audit: Optional[str] = None,
-    multi_file: bool = False,
+    per_file: Optional[bool] = None,
+    multi_file: Optional[bool] = None,
 ) -> int:
-    """Crea un nuevo REQ-EXT-* en pending.md o items/*.md con soporte --with-change-spec y --scaffold-specs."""
+    """Crea un nuevo REQ-EXT-* en pending.md o items/*.md con soporte --per-file, --with-change-spec y --scaffold-specs."""
     settings = read_config_settings(project_root)
     ctx_upper = re.sub(r"[^A-Z0-9]", "", context.upper()) or "CORE"
     next_num = _next_req_number(project_root, ctx_upper)
@@ -162,7 +181,12 @@ def run_new_req(
     ]
     entry_block = "\n".join(entry_lines) + cs_line + audit_line + "\n\n- [ ] Criterio de aceptacion inicial verificado\n"
 
-    use_multi = multi_file or settings.get("backlog_mode") == "multi-file"
+    resolved_per_file = per_file if per_file is not None else multi_file
+    use_multi = (
+        resolved_per_file
+        if resolved_per_file is not None
+        else settings.get("backlog_mode") == "multi-file"
+    )
     if use_multi:
         item_path = project_root / "docs" / "backlog" / "items" / f"{req_id}.md"
         item_path.parent.mkdir(parents=True, exist_ok=True)
@@ -173,4 +197,5 @@ def run_new_req(
         _insert_under_milestone(pending_path, ver_target, entry_block)
         print(f"[OK] Requerimiento {req_id} agregado a docs/backlog/pending.md ({ver_target})")
 
+    run_sync(project_root)
     return 0
