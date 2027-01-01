@@ -16,6 +16,9 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Unreleased]
 
+### Fixed
+- Ajuste de `.github/workflows/ci.yml`: matriz de Python actualizada a `["3.11", "3.13"]`, `fail-fast: false`, filtros `feat/**` en `push` y `main` en `pull_request`, y corrección del paso `Build Hatchling package` eliminando la condición `runner.os == 'ubuntu-latest'` para ejecutar `python -m build` en toda la matriz.
+
 ### Added
 - Proyectos piloto, guías y automatización CI/Release (Fase 4 / Wave 4): proyectos de referencia `examples/sample-wxt-extension/` (WXT + TypeScript + React) y `examples/sample-vanilla-mv3-extension/` (Vanilla MV3) validados con `espec check --strict-tokens --check-boundaries --check-manifest --strict-backlog --security`; 4 guías modulares en `guides/01..04`; workflows `.github/workflows/ci.yml` y `.github/workflows/release.yml`; y suite `cli/tests/test_packaging_and_e2e.py`.
 - Subcomandos completos del CLI (Fase 3b / Wave 3): `cli/main.py`, `cli/extension_spec/__main__.py`, wrappers `espec` / `espec.ps1` y los 7 subcomandos (`init`, `update`, `bootstrap`, `req:new`, `sync`, `check`, `resolve`) con soporte `--with-change-spec`, `--scaffold-specs`, `--check-manifest`, `--check-boundaries`, `--strict-tokens`, `--security`, `--strict-backlog`, `--warn-only`, `--guard-path`, compuerta `PreToolUse`/`Stop` multi-harness y 19 pruebas unitarias e integración en verde.
