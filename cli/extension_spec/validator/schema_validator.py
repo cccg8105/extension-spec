@@ -1,3 +1,4 @@
+import fnmatch
 import json
 import re
 from pathlib import Path
@@ -309,13 +310,63 @@ def check_revision_history_rolling_window(md_text: str, max_rows: int = 3) -> Op
     return None
 
 
+BROAD_HOST_PATTERNS = ("<all_urls>", "*://*/*", "http://*/*", "https://*/*")
+
+
+def _check_framework_manifest_configs(project_root: Path, warnings: List[str]) -> None:
+    """Inspecciona wxt.config.* y package.json (Plasmo) en busca de permisos amplios."""
+    for cfg_name in ("wxt.config.ts", "wxt.config.js"):
+        cfg_path = project_root / cfg_name
+        if not cfg_path.is_file():
+            continue
+        cfg_text = cfg_path.read_text(encoding="utf-8", errors="ignore")
+        found_broad: List[str] = []
+        for arr_match in re.finditer(r"(?:host_)?permissions\s*:\s*\[(.*?)\]", cfg_text, re.DOTALL):
+            arr_body = arr_match.group(1)
+            for pat in BROAD_HOST_PATTERNS:
+                if re.search(rf"""["']{re.escape(pat)}["']""", arr_body) and pat not in found_broad:
+                    found_broad.append(pat)
+        if found_broad:
+            warnings.append(
+                f"{cfg_name}: permisos amplios detectados ({found_broad}); verifica justificacion en docs/technical/permissions-and-security.md"
+            )
+
+    pkg_path = project_root / "package.json"
+    if pkg_path.is_file():
+        try:
+            pkg_data = json.loads(pkg_path.read_text(encoding="utf-8", errors="ignore"))
+        except Exception:
+            pkg_data = None
+        if isinstance(pkg_data, dict) and isinstance(pkg_data.get("manifest"), dict):
+            manifest_cfg = pkg_data["manifest"]
+            found_broad = []
+            for key in ("permissions", "host_permissions"):
+                perms = manifest_cfg.get(key)
+                if isinstance(perms, list):
+                    for pat in perms:
+                        if pat in BROAD_HOST_PATTERNS and pat not in found_broad:
+                            found_broad.append(pat)
+            if found_broad:
+                warnings.append(
+                    f"package.json (manifest): permisos amplios detectados ({found_broad}); verifica justificacion en docs/technical/permissions-and-security.md"
+                )
+
+
 def validate_manifest_mv3(project_root: Path) -> Tuple[List[str], List[str]]:
     """Valida estaticamente manifest.json (MV3, CSP segura y permisos acotados)."""
     errors: List[str] = []
     warnings: List[str] = []
 
+    _check_framework_manifest_configs(project_root, warnings)
+
     manifest_path: Optional[Path] = None
-    for rel in ("manifest.json", "public/manifest.json", "src/manifest.json"):
+    for rel in (
+        "manifest.json",
+        "public/manifest.json",
+        "src/manifest.json",
+        ".output/chrome-mv3/manifest.json",
+        "build/chrome-mv3-prod/manifest.json",
+    ):
         cand = project_root / rel
         if cand.is_file():
             manifest_path = cand
@@ -348,7 +399,7 @@ def validate_manifest_mv3(project_root: Path) -> Tuple[List[str], List[str]]:
 
     host_perms = manifest.get("host_permissions") or []
     if isinstance(host_perms, list):
-        broad = [p for p in host_perms if p in ("<all_urls>", "*://*/*", "http://*/*", "https://*/*")]
+        broad = [p for p in host_perms if p in BROAD_HOST_PATTERNS]
         if broad:
             warnings.append(
                 f"host_permissions amplios detectados ({broad}); verifica justificacion en docs/technical/permissions-and-security.md"
@@ -361,6 +412,71 @@ def validate_manifest_mv3(project_root: Path) -> Tuple[List[str], List[str]]:
                 warnings.append(
                     "web_accessible_resources expone recursos a <all_urls>; acota matches para prevenir fingerprinting"
                 )
+
+    return errors, warnings
+
+
+def validate_bundle_budgets(project_root: Path) -> Tuple[List[str], List[str]]:
+    """Valida sourcemaps y presupuestos de tamano de bundles JS en dist/ o .output/chrome-mv3/."""
+    build_dirs = [
+        cand
+        for cand in (project_root / "dist", project_root / ".output" / "chrome-mv3")
+        if cand.is_dir()
+    ]
+    if not build_dirs:
+        return [], []
+
+    errors: List[str] = []
+    warnings: List[str] = []
+
+    budgets: Dict[str, Any] = {}
+    tech_stack_path = project_root / "docs" / "technical" / "tech-stack.md"
+    if tech_stack_path.is_file():
+        ts_data, _, ts_ok = parse_yaml_frontmatter(tech_stack_path.read_text(encoding="utf-8", errors="ignore"))
+        if ts_ok and isinstance(ts_data.get("performance_budgets"), dict):
+            budgets = ts_data["performance_budgets"]
+
+    strip_sourcemaps = True
+    packaging_path = project_root / "docs" / "technical" / "packaging-and-store-release.md"
+    if packaging_path.is_file():
+        pkg_data, _, pkg_ok = parse_yaml_frontmatter(packaging_path.read_text(encoding="utf-8", errors="ignore"))
+        if pkg_ok and isinstance(pkg_data.get("build_pipeline"), dict):
+            val = pkg_data["build_pipeline"].get("strip_sourcemaps_in_prod")
+            if isinstance(val, bool):
+                strip_sourcemaps = val
+
+    budget_rules = (
+        (("background*.js", "service-worker*.js"), "service_worker_bundle_kb"),
+        (("content*.js",), "content_script_bundle_kb"),
+        (("popup*.js",), "popup_bundle_kb"),
+    )
+
+    for build_dir in build_dirs:
+        for map_file in sorted(build_dir.rglob("*.map")):
+            if not map_file.is_file():
+                continue
+            rel = map_file.relative_to(project_root).as_posix()
+            msg = f"{rel}: sourcemap (.map) detectado en directorio de build"
+            if strip_sourcemaps:
+                errors.append(msg)
+            else:
+                warnings.append(msg)
+
+        for js_file in sorted(build_dir.rglob("*.js")):
+            if not js_file.is_file():
+                continue
+            name = js_file.name.lower()
+            for patterns, budget_key in budget_rules:
+                if any(fnmatch.fnmatch(name, pat) for pat in patterns):
+                    limit_kb = budgets.get(budget_key)
+                    if isinstance(limit_kb, (int, float)) and not isinstance(limit_kb, bool) and limit_kb > 0:
+                        size_kb = js_file.stat().st_size / 1024.0
+                        if size_kb > float(limit_kb):
+                            rel = js_file.relative_to(project_root).as_posix()
+                            errors.append(
+                                f"{rel}: tamano {size_kb:.1f} KB excede presupuesto '{budget_key}' ({limit_kb} KB)"
+                            )
+                    break
 
     return errors, warnings
 

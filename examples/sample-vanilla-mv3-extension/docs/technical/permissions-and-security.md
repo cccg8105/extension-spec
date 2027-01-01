@@ -4,6 +4,9 @@ permissions:
   - name: "storage"
     mode: "required"
     justification: "Persistir preferencias y estado de sesion ante suspension del Service Worker"
+  - name: "alarms"
+    mode: "required"
+    justification: "Programar expiracion del temporizador de enfoque sin mantener el Service Worker activo"
 host_permissions: []
 csp_policy:
   extension_pages: "script-src 'self'; object-src 'self';"

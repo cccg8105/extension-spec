@@ -70,8 +70,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_chk.add_argument("--dir", default=".", help="Directorio del proyecto consumidor")
     p_chk.add_argument("--staged", action="store_true", help="Valida archivos en git stage")
     p_chk.add_argument("--strict-tokens", action="store_true", help="Bloquea colores hex literales en UI")
-    p_chk.add_argument("--check-boundaries", action="store_true", help="Verifica aislamiento domain/ y Service Worker")
-    p_chk.add_argument("--check-manifest", action="store_true", help="Valida manifest.json MV3")
+    p_chk.add_argument("--check-boundaries", action="store_true", help="Verifica aislamiento domain/, XSS, Bus de Mensajes y Service Worker")
+    p_chk.add_argument("--check-manifest", action="store_true", help="Valida manifest.json MV3 y cruce de permisos")
+    p_chk.add_argument("--check-bundles", action="store_true", help="Verifica presupuestos de tamano y ausencia de sourcemaps en dist/.output")
     p_chk.add_argument("--security", action="store_true", help="Escanea secretos locales y auditoria npm")
     p_chk.add_argument("--strict-backlog", action="store_true", help="Falla ante UF/UC huerfanos sin REQ-EXT-*")
     p_chk.add_argument("--warn-only", action="store_true", help="Convierte errores en advertencias (transicion Brownfield)")
@@ -138,6 +139,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             strict_tokens=args.strict_tokens,
             check_boundaries=args.check_boundaries,
             check_manifest=args.check_manifest,
+            check_bundles=args.check_bundles,
             security=args.security,
             strict_backlog=args.strict_backlog,
             warn_only=args.warn_only,

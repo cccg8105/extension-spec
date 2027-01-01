@@ -10,8 +10,11 @@ from extension_spec.commands.sync_index_cmd import collect_backlog_items
 from extension_spec.security.local_audit import run_security_audit
 from extension_spec.validator.boundary_checker import (
     check_functional_boundaries,
+    check_message_bus_contracts,
+    check_permissions_cross_reference,
     check_source_boundaries,
     check_strict_tokens,
+    check_xss_sinks,
 )
 from extension_spec.validator.schema_validator import (
     check_revision_history_rolling_window,
@@ -19,6 +22,7 @@ from extension_spec.validator.schema_validator import (
     load_json_schema,
     parse_yaml_frontmatter,
     validate_against_schema,
+    validate_bundle_budgets,
     validate_manifest_mv3,
     validate_markdown_links,
     validate_mermaid_blocks,
@@ -181,6 +185,7 @@ def run_check(
     strict_tokens: bool = False,
     check_boundaries: bool = False,
     check_manifest: bool = False,
+    check_bundles: bool = False,
     security: bool = False,
     strict_backlog: bool = False,
     warn_only: bool = False,
@@ -312,12 +317,20 @@ def run_check(
         m_errs, m_warns = validate_manifest_mv3(project_root)
         errors.extend(m_errs)
         warnings.extend(m_warns)
+        errors.extend(check_permissions_cross_reference(project_root))
 
     if check_boundaries:
         errors.extend(check_functional_boundaries(project_root))
         b_errs, b_warns = check_source_boundaries(project_root, domain_dir=settings["domain_dir"])
         errors.extend(b_errs)
         warnings.extend(b_warns)
+        errors.extend(check_xss_sinks(project_root))
+        errors.extend(check_message_bus_contracts(project_root))
+
+    if check_bundles:
+        bun_errs, bun_warns = validate_bundle_budgets(project_root)
+        errors.extend(bun_errs)
+        warnings.extend(bun_warns)
 
     if strict_tokens:
         errors.extend(check_strict_tokens(project_root))

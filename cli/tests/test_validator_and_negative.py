@@ -16,6 +16,7 @@ from extension_spec.validator.schema_validator import (
     load_json_schema,
     parse_yaml_frontmatter,
     validate_against_schema,
+    validate_bundle_budgets,
     validate_manifest_mv3,
     validate_markdown_links,
     validate_mermaid_blocks,
@@ -260,6 +261,145 @@ pie title Distribucion
             self.assertEqual(len(errs), 1)
             self.assertIn("docs/broken.md", errs[0])
             self.assertIn("does-not-exist.md#top", errs[0])
+
+    def test_manifest_mv3_wxt_and_plasmo_configs_and_outputs(self) -> None:
+        # WXT build output fallback + wxt.config.ts permissions warning
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wxt_out = root / ".output" / "chrome-mv3"
+            wxt_out.mkdir(parents=True, exist_ok=True)
+            (wxt_out / "manifest.json").write_text(
+                json.dumps({"manifest_version": 2, "name": "WXT", "version": "1.0.0"}),
+                encoding="utf-8",
+            )
+            (root / "wxt.config.ts").write_text(
+                "export default defineConfig({ manifest: { permissions: ['storage', '<all_urls>'] } });\n",
+                encoding="utf-8",
+            )
+            errs, warns = validate_manifest_mv3(root)
+            self.assertTrue(any("manifest_version" in e for e in errs))
+            self.assertTrue(any("wxt.config.ts" in w and "<all_urls>" in w for w in warns))
+
+        # Plasmo build output fallback + package.json manifest warning
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plasmo_out = root / "build" / "chrome-mv3-prod"
+            plasmo_out.mkdir(parents=True, exist_ok=True)
+            (plasmo_out / "manifest.json").write_text(
+                json.dumps({"manifest_version": 3, "name": "Plasmo", "version": "1.0.0"}),
+                encoding="utf-8",
+            )
+            (root / "package.json").write_text(
+                json.dumps(
+                    {
+                        "name": "plasmo-ext",
+                        "manifest": {"host_permissions": ["*://*/*"]},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            errs, warns = validate_manifest_mv3(root)
+            self.assertEqual(errs, [])
+            self.assertTrue(any("package.json" in w and "*://*/*" in w for w in warns))
+
+        # wxt.config.js without build output still emits warning
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "wxt.config.js").write_text(
+                'module.exports = { manifest: { host_permissions: ["*://*/*"] } };\n',
+                encoding="utf-8",
+            )
+            errs, warns = validate_manifest_mv3(root)
+            self.assertEqual(errs, [])
+            self.assertTrue(any("wxt.config.js" in w and "*://*/*" in w for w in warns))
+
+    def test_validate_bundle_budgets_clean_and_violations(self) -> None:
+        # Clean when no dist/ or .output/chrome-mv3/ exists
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(validate_bundle_budgets(root), ([], []))
+
+        # Violations: .map sourcemap + exceeded budgets in .output/chrome-mv3/
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tech_dir = root / "docs" / "technical"
+            tech_dir.mkdir(parents=True, exist_ok=True)
+            (tech_dir / "tech-stack.md").write_text(
+                """---
+artifact_type: tech-stack
+performance_budgets:
+  service_worker_bundle_kb: 1
+  content_script_bundle_kb: 1
+  popup_bundle_kb: 1
+  cold_init_ms: 50
+---
+""",
+                encoding="utf-8",
+            )
+            (tech_dir / "packaging-and-store-release.md").write_text(
+                """---
+artifact_type: packaging-and-store-release
+build_pipeline:
+  ci_provider: github-actions
+  strip_sourcemaps_in_prod: true
+  reproducible_zip: true
+---
+""",
+                encoding="utf-8",
+            )
+            out_dir = root / ".output" / "chrome-mv3"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / "background.js").write_bytes(b"a" * 2048)
+            (out_dir / "content-scripts").mkdir(parents=True, exist_ok=True)
+            (out_dir / "content-scripts" / "content.js").write_bytes(b"b" * 2048)
+            (out_dir / "popup.js").write_bytes(b"c" * 2048)
+            (out_dir / "background.js.map").write_text("{}", encoding="utf-8")
+
+            errs, warns = validate_bundle_budgets(root)
+            self.assertEqual(warns, [])
+            self.assertEqual(len(errs), 4)
+            self.assertTrue(any("sourcemap" in e for e in errs))
+            self.assertTrue(any("service_worker_bundle_kb" in e for e in errs))
+            self.assertTrue(any("content_script_bundle_kb" in e for e in errs))
+            self.assertTrue(any("popup_bundle_kb" in e for e in errs))
+
+        # Within budget + strip_sourcemaps_in_prod: false -> warning only for .map
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tech_dir = root / "docs" / "technical"
+            tech_dir.mkdir(parents=True, exist_ok=True)
+            (tech_dir / "tech-stack.md").write_text(
+                """---
+artifact_type: tech-stack
+performance_budgets:
+  service_worker_bundle_kb: 10
+  content_script_bundle_kb: 10
+  popup_bundle_kb: 10
+  cold_init_ms: 50
+---
+""",
+                encoding="utf-8",
+            )
+            (tech_dir / "packaging-and-store-release.md").write_text(
+                """---
+artifact_type: packaging-and-store-release
+build_pipeline:
+  ci_provider: github-actions
+  strip_sourcemaps_in_prod: false
+  reproducible_zip: true
+---
+""",
+                encoding="utf-8",
+            )
+            dist_dir = root / "dist"
+            dist_dir.mkdir(parents=True, exist_ok=True)
+            (dist_dir / "service-worker.js").write_bytes(b"x" * 512)
+            (dist_dir / "service-worker.js.map").write_text("{}", encoding="utf-8")
+
+            errs, warns = validate_bundle_budgets(root)
+            self.assertEqual(errs, [])
+            self.assertEqual(len(warns), 1)
+            self.assertIn("sourcemap", warns[0])
 
 
 if __name__ == "__main__":
