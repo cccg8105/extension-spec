@@ -9,7 +9,7 @@
 ### REQ-EXT-TIMER-001: Temporizador de enfoque MV3
 - **Prioridad:** P2 | **Impacto:** MINOR | **Alcance:** full-feature
 - **Versión Objetivo:** v0.2.0
-- **Contextos Afectados:** timer
+- **Contextos Afectados:** background, popup, domain
 - **Referencias Funcionales:** `UC`: UC-TIMER-001 | `UF`: UF-TIMER-001
 - **Referencias Técnicas:** `docs/technical/extension-architecture.md`, `docs/technical/permissions-and-security.md`
 - **Detalle de Cambio:** [REQ-EXT-TIMER-001.md](changes/REQ-EXT-TIMER-001.md)

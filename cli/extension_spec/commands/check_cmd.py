@@ -15,10 +15,14 @@ from extension_spec.validator.boundary_checker import (
 )
 from extension_spec.validator.schema_validator import (
     check_revision_history_rolling_window,
+    extract_requirement_data,
     load_json_schema,
     parse_yaml_frontmatter,
     validate_against_schema,
     validate_manifest_mv3,
+    validate_markdown_links,
+    validate_mermaid_blocks,
+    validate_requirements_against_schema,
 )
 
 NON_SOURCE_PREFIXES: Tuple[str, ...] = (
@@ -46,6 +50,30 @@ def _is_source_code_path(rel_posix: str) -> bool:
             return False
     suffix = Path(norm).suffix.lower()
     return suffix in EXTENSION_SOURCE_EXTENSIONS
+
+
+def _infer_context_from_path(rel_posix: str) -> Optional[str]:
+    low = rel_posix.lower()
+    if low == "manifest.json" or low.endswith("/manifest.json"):
+        return "manifest"
+    if "/domain/" in f"/{low}" or low.startswith("domain/"):
+        return "domain"
+    for ctx in ("background", "content", "popup", "sidepanel", "options", "offscreen", "devtools"):
+        if ctx in low:
+            return ctx
+    return None
+
+
+def _collect_parsed_requirements(project_root: Path) -> List[Dict[str, object]]:
+    reqs: List[Dict[str, object]] = []
+    pending = project_root / "docs" / "backlog" / "pending.md"
+    if pending.is_file():
+        reqs.extend(extract_requirement_data(pending.read_text(encoding="utf-8", errors="ignore")))
+    items_dir = project_root / "docs" / "backlog" / "items"
+    if items_dir.is_dir():
+        for item_file in sorted(items_dir.glob("REQ-EXT-*.md")):
+            reqs.extend(extract_requirement_data(item_file.read_text(encoding="utf-8", errors="ignore")))
+    return reqs
 
 
 def evaluate_guard_path(
@@ -90,6 +118,30 @@ def evaluate_guard_path(
                 "Versión Objetivo SemVer valida (ej. v0.2.0)."
             ),
         }
+
+    inferred_ctx = _infer_context_from_path(rel_posix)
+    if inferred_ctx:
+        parsed_reqs = _collect_parsed_requirements(project_root)
+        declared_contexts: Set[str] = set()
+        declared_artifacts: Set[str] = set()
+        for req in parsed_reqs:
+            boundaries = req.get("boundaries")
+            if isinstance(boundaries, dict):
+                for ctx in boundaries.get("affected_contexts") or []:
+                    declared_contexts.add(str(ctx).strip().lower())
+                for art in boundaries.get("artifacts") or []:
+                    if isinstance(art, dict) and art.get("path"):
+                        declared_artifacts.add(str(art["path"]).replace("\\", "/").lstrip("./"))
+
+        if declared_contexts and "core" not in declared_contexts:
+            if inferred_ctx not in declared_contexts and rel_posix not in declared_artifacts:
+                return {
+                    "decision": "ask" if mode == "ask" else "deny",
+                    "reason": (
+                        f"Edicion bloqueada en '{rel_posix}': contexto '{inferred_ctx}' no esta "
+                        f"autorizado en Contextos Afectados ({', '.join(sorted(declared_contexts))})."
+                    ),
+                }
 
     return {"decision": "allow"}
 
@@ -173,6 +225,8 @@ def run_check(
                 uc_ids_present.add(uc_id)
             if uc_schema:
                 errors.extend(f"{rel} -> {e}" for e in validate_against_schema(fm, uc_schema))
+            errors.extend(validate_mermaid_blocks(raw, rel))
+            errors.extend(validate_markdown_links(uc_file, project_root))
             rw = check_revision_history_rolling_window(raw)
             if rw:
                 errors.append(f"{rel}: {rw}")
@@ -192,6 +246,8 @@ def run_check(
             uf_id = str(fm.get("id") or "")
             if uf_schema:
                 errors.extend(f"{rel} -> {e}" for e in validate_against_schema(fm, uf_schema))
+            errors.extend(validate_mermaid_blocks(raw, rel))
+            errors.extend(validate_markdown_links(uf_file, project_root))
             inv = str(fm.get("invokes_use_case") or "")
             if inv and inv != "N/A" and uc_ids_present and inv not in uc_ids_present:
                 errors.append(f"{rel}: invokes_use_case='{inv}' no existe en docs/functional/use-cases/")
@@ -231,7 +287,16 @@ def run_check(
         if rw:
             errors.append(f"{doc_rel}: {rw}")
 
-    # 3. Validar Detalle de Cambio obligatorio en MAJOR/MINOR (excepto permissions-release si no aplica)
+    # 3. Validar requerimientos contra requirement.schema.json, enlaces y Detalle de Cambio
+    errors.extend(validate_requirements_against_schema(project_root))
+    pending_file = project_root / "docs" / "backlog" / "pending.md"
+    if pending_file.is_file():
+        errors.extend(validate_markdown_links(pending_file, project_root))
+    items_dir = project_root / "docs" / "backlog" / "items"
+    if items_dir.is_dir():
+        for item_file in sorted(items_dir.glob("REQ-EXT-*.md")):
+            errors.extend(validate_markdown_links(item_file, project_root))
+
     for item in collect_backlog_items(project_root):
         if item["impact"] in ("MAJOR", "MINOR") and item["scope"] != "permissions-release":
             cs_file = project_root / "docs" / "backlog" / "changes" / f"{item['id']}.md"
@@ -239,6 +304,8 @@ def run_check(
                 errors.append(
                     f"{item['id']} ({item['impact']}): falta Detalle de Cambio en docs/backlog/changes/{item['id']}.md"
                 )
+            else:
+                errors.extend(validate_markdown_links(cs_file, project_root))
 
     # 4. Flags especializados MV3
     if check_manifest:
@@ -256,7 +323,7 @@ def run_check(
         errors.extend(check_strict_tokens(project_root))
 
     if security:
-        sec_res = run_security_audit(project_root)
+        sec_res = run_security_audit(project_root, staged_only=staged)
         errors.extend(sec_res["errors"])
         warnings.extend(sec_res["warnings"])
 

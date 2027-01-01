@@ -400,3 +400,212 @@ def export_w3c_dtcg_tokens(tokens_md_path: Path, out_json_path: Path) -> bool:
     out_json_path.parent.mkdir(parents=True, exist_ok=True)
     out_json_path.write_text(json.dumps(dtcg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return True
+
+
+VALID_MERMAID_TYPES = (
+    "flowchart",
+    "sequenceDiagram",
+    "classDiagram",
+    "erDiagram",
+    "stateDiagram",
+    "stateDiagram-v2",
+    "graph",
+)
+
+
+def _split_csv_values(raw: str) -> List[str]:
+    items: List[str] = []
+    for part in raw.split(","):
+        cleaned = part.strip().strip("`").strip()
+        if cleaned and cleaned.lower() != "n/a":
+            items.append(cleaned)
+    return items
+
+
+def extract_requirement_data(raw_text: str) -> List[Dict[str, Any]]:
+    """Extrae requerimientos REQ-EXT-* desde Markdown (pending.md o items/*.md)."""
+    requirements: List[Dict[str, Any]] = []
+    lines = raw_text.splitlines()
+    heading_re = re.compile(r"^###\s+(REQ-EXT-[^:\s]+)\s*:\s*(.+?)\s*$")
+
+    idx = 0
+    while idx < len(lines):
+        h_match = heading_re.match(lines[idx])
+        if not h_match:
+            idx += 1
+            continue
+
+        req: Dict[str, Any] = {
+            "id": h_match.group(1).strip(),
+            "title": h_match.group(2).strip(),
+            "priority": "",
+            "impact_type": "",
+            "scope": "",
+            "target_version": "",
+            "references": {
+                "user_flows": [],
+                "use_cases": [],
+                "technical": [],
+            },
+            "boundaries": {
+                "affected_contexts": [],
+                "artifacts": [],
+                "restrictions": [],
+            },
+            "acceptance_criteria": [],
+        }
+
+        idx += 1
+        while idx < len(lines):
+            ln = lines[idx]
+            if re.match(r"^#{2,3}\s+", ln):
+                break
+
+            ac_match = re.match(r"^\s*-\s*\[([ xX])\]\s+(.+?)\s*$", ln)
+            if ac_match:
+                req["acceptance_criteria"].append(
+                    {
+                        "description": ac_match.group(2).strip(),
+                        "completed": ac_match.group(1).lower() == "x",
+                    }
+                )
+                idx += 1
+                continue
+
+            bullet_match = re.match(r"^\s*[-*]\s+(.+)$", ln)
+            if bullet_match:
+                content = bullet_match.group(1).strip()
+
+                prio_m = re.search(r"\*\*Prioridad:\*\*\s*([^|]+)", content)
+                if prio_m:
+                    req["priority"] = prio_m.group(1).strip().strip("`")
+
+                imp_m = re.search(r"\*\*Impacto:\*\*\s*([^|]+)", content)
+                if imp_m:
+                    req["impact_type"] = imp_m.group(1).strip().strip("`")
+
+                scope_m = re.search(r"\*\*Alcance:\*\*\s*([^|]+)", content)
+                if scope_m:
+                    req["scope"] = scope_m.group(1).strip().strip("`")
+
+                ver_m = re.match(r"\*\*Versi[oó]n Objetivo:\*\*\s*(.+)$", content)
+                if ver_m:
+                    req["target_version"] = ver_m.group(1).strip().strip("`")
+
+                track_m = re.match(r"\*\*Track:\*\*\s*(.+)$", content)
+                if track_m:
+                    req["track"] = track_m.group(1).strip().strip("`")
+
+                ctx_m = re.match(r"\*\*Contextos Afectados:\*\*\s*(.+)$", content)
+                if ctx_m:
+                    req["boundaries"]["affected_contexts"] = _split_csv_values(ctx_m.group(1))
+
+                ref_func_m = re.match(r"\*\*Referencias Funcionales:\*\*\s*(.+)$", content)
+                if ref_func_m:
+                    func_raw = ref_func_m.group(1)
+                    uc_m = re.search(r"`?UC`?\s*:\s*([^|]+)", func_raw)
+                    if uc_m:
+                        req["references"]["use_cases"] = _split_csv_values(uc_m.group(1))
+                    uf_m = re.search(r"`?UF`?\s*:\s*([^|]+)", func_raw)
+                    if uf_m:
+                        req["references"]["user_flows"] = _split_csv_values(uf_m.group(1))
+
+                ref_tech_m = re.match(r"\*\*Referencias T[eé]cnicas:\*\*\s*(.+)$", content)
+                if ref_tech_m:
+                    req["references"]["technical"] = _split_csv_values(ref_tech_m.group(1))
+
+                cs_m = re.match(r"\*\*Detalle de Cambio:\*\*\s*(.+)$", content)
+                if cs_m:
+                    raw_cs = cs_m.group(1).strip()
+                    link_m = re.match(r"^\[[^\]]*\]\(([^)]+)\)$", raw_cs)
+                    cs_val = link_m.group(1).strip() if link_m else raw_cs.strip("`").strip()
+                    if cs_val and cs_val.lower() != "n/a":
+                        req["references"]["change_spec"] = cs_val
+
+            idx += 1
+
+        requirements.append(req)
+
+    return requirements
+
+
+def validate_requirements_against_schema(project_root: Path) -> List[str]:
+    """Valida requerimientos en pending.md e items/REQ-EXT-*.md contra requirement.schema.json."""
+    schema = load_json_schema("requirement.schema.json")
+    if schema is None:
+        return ["No se pudo cargar schemas/requirement.schema.json"]
+
+    md_paths: List[Path] = []
+    pending_path = project_root / "docs" / "backlog" / "pending.md"
+    if pending_path.is_file():
+        md_paths.append(pending_path)
+    items_dir = project_root / "docs" / "backlog" / "items"
+    if items_dir.is_dir():
+        md_paths.extend(sorted(items_dir.glob("REQ-EXT-*.md")))
+
+    errors: List[str] = []
+    for md_path in md_paths:
+        rel = md_path.relative_to(project_root).as_posix()
+        raw_text = md_path.read_text(encoding="utf-8", errors="ignore")
+        for req in extract_requirement_data(raw_text):
+            req_id = req.get("id") or "REQ-UNKNOWN"
+            errors.extend(validate_against_schema(req, schema, path=f"{rel}#{req_id}"))
+
+    return errors
+
+
+def validate_mermaid_blocks(md_text: str, rel_path: str) -> List[str]:
+    """Valida que cada bloque ```mermaid inicie con un tipo de diagrama soportado."""
+    errors: List[str] = []
+    pattern = re.compile(r"(?ms)^[ \t]*```mermaid[ \t]*\r?\n(.*?)^[ \t]*```[ \t]*$")
+    for idx, match in enumerate(pattern.finditer(md_text), start=1):
+        block_body = match.group(1)
+        first_line = next((ln.strip() for ln in block_body.splitlines() if ln.strip()), "")
+        if not first_line:
+            errors.append(f"{rel_path}: bloque mermaid #{idx} vacio")
+        elif not first_line.startswith(VALID_MERMAID_TYPES):
+            errors.append(
+                f"{rel_path}: bloque mermaid #{idx} tipo invalido '{first_line}' "
+                f"(esperado: {', '.join(VALID_MERMAID_TYPES)})"
+            )
+    return errors
+
+
+def validate_markdown_links(md_path: Path, project_root: Path) -> List[str]:
+    """Verifica que los enlaces Markdown [label](target) apunten a archivos existentes."""
+    if not md_path.is_file():
+        return []
+
+    raw_text = md_path.read_text(encoding="utf-8", errors="ignore")
+    cleaned = re.sub(r"(?ms)^[ \t]*```.*?^[ \t]*```[ \t]*$", "", raw_text)
+    cleaned = re.sub(r"(?ms)^[ \t]*~~~.*?^[ \t]*~~~[ \t]*$", "", cleaned)
+    cleaned = re.sub(r"`[^`\n]+`", "", cleaned)
+
+    try:
+        rel = md_path.relative_to(project_root).as_posix()
+    except ValueError:
+        rel = md_path.as_posix()
+
+    errors: List[str] = []
+    ignored_prefixes = ("http://", "https://", "mailto:", "tel:", "javascript:", "data:")
+
+    for match in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", cleaned):
+        raw_target = match.group(1).strip()
+        if not raw_target:
+            continue
+        if raw_target.startswith("<") and ">" in raw_target:
+            target = raw_target[1 : raw_target.index(">")].strip()
+        else:
+            target = re.split(r"\s+", raw_target, maxsplit=1)[0]
+
+        if not target or target.startswith("#") or target.lower().startswith(ignored_prefixes):
+            continue
+
+        file_part = target.split("#", 1)[0].strip()
+        if not file_part:
+            continue
+
+        if not (md_path.parent / file_part).exists():
+            errors.append(f"{rel}: enlace roto '{target}' (no existe '{file_part}')")
+
+    return errors
