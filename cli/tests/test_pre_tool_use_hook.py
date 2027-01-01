@@ -65,6 +65,32 @@ class TestPreToolUseHook(unittest.TestCase):
             p_ok = self._run_guard_hook(root, "antigravity", "src/background.ts")
             self.assertEqual(json.loads(p_ok.stdout)["decision"], "allow")
 
+    def test_pre_tool_use_context_boundary_enforcement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(main(["init", "--dir", str(root), "--harness", "antigravity"]), 0)
+            self.assertEqual(
+                main(
+                    [
+                        "req:new",
+                        "--dir",
+                        str(root),
+                        "--title",
+                        "Solo popup UI",
+                        "--scope",
+                        "ui-surface",
+                        "--target-version",
+                        "v0.2.0",
+                    ]
+                ),
+                0,
+            )
+            p_denied = self._run_guard_hook(root, "antigravity", "src/entrypoints/background.ts")
+            self.assertEqual(json.loads(p_denied.stdout)["decision"], "deny")
+
+            p_allowed = self._run_guard_hook(root, "antigravity", "src/entrypoints/popup.tsx")
+            self.assertEqual(json.loads(p_allowed.stdout)["decision"], "allow")
+
 
 if __name__ == "__main__":
     unittest.main()

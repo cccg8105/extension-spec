@@ -25,11 +25,13 @@ class TestPackagingAndE2E(unittest.TestCase):
                     "--strict-tokens",
                     "--check-boundaries",
                     "--check-manifest",
+                    "--check-bundles",
                     "--strict-backlog",
                     "--security",
                 ]
             )
             self.assertEqual(rc, 0, f"Pilot {pilot_name} failed espec check")
+            self.assertTrue((pilot_dir / "tests" / "e2e.spec.ts").is_file())
 
     def test_guides_and_readme_no_doc_drift(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")

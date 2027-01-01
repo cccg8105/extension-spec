@@ -1,6 +1,7 @@
 import json
 import re
 import shutil
+import sys
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -180,6 +181,9 @@ def run_init(
     harness: str = "antigravity",
     versioning: str = "semver",
     ci: Optional[str] = None,
+    interactive: bool = False,
+    force: bool = False,
+    mode: str = "auto",
 ) -> int:
     """Inicializa .spec/, docs/, harnesses y hooks en el proyecto consumidor."""
     templates_dir = locate_framework_asset("templates")
@@ -189,11 +193,26 @@ def run_init(
         return 1
 
     project_root.mkdir(parents=True, exist_ok=True)
+    if interactive and sys.stdin.isatty():
+        if not ecosystem:
+            ans = input("Ecosistema (Enter para autodetectar): ").strip()
+            if ans:
+                ecosystem = ans
+        if not ui_toolkit:
+            ans = input("UI toolkit (Enter para autodetectar): ").strip()
+            if ans:
+                ui_toolkit = ans
+
     profile = detect_project_ecosystem(
         project_root,
         override_ecosystem=ecosystem,
         override_ui_toolkit=ui_toolkit,
     )
+    norm_mode = (mode or "auto").strip().lower()
+    if norm_mode in ("greenfield", "brownfield"):
+        resolved_mode = norm_mode
+    else:
+        resolved_mode = "brownfield" if profile.get("project_state") == "brownfield" else "greenfield"
     ver_file = project_root / profile.get("version_file", "package.json")
     detected_ver = extract_version_from_file(ver_file) or "0.1.0"
     milestone_ver = f"v{detected_ver}" if not detected_ver.startswith("v") else detected_ver
@@ -223,21 +242,28 @@ def run_init(
         if src_sub.is_dir():
             shutil.copytree(src_sub, project_root / rel_sub, dirs_exist_ok=True)
 
-    # 2. Renderizar .spec/config.yaml si no existe
+    # 2. Renderizar .spec/config.yaml si no existe o force=True
     cfg_dst = project_root / ".spec" / "config.yaml"
-    if not cfg_dst.is_file():
+    if force or not cfg_dst.is_file():
         cfg_raw = render_placeholders((templates_dir / ".spec" / "config.yaml").read_text(encoding="utf-8"), context)
+        if "project_mode:" not in cfg_raw:
+            cfg_raw = re.sub(
+                r'(?m)^(project_name:\s*.*)$',
+                rf'\1\nproject_mode: "{resolved_mode}"',
+                cfg_raw,
+                count=1,
+            )
         cfg_dst.parent.mkdir(parents=True, exist_ok=True)
         cfg_dst.write_text(cfg_raw, encoding="utf-8")
 
-    # 3. Renderizar docs/ sin sobrescribir documentos existentes del usuario
+    # 3. Renderizar docs/ (sobrescribe existentes solo si force=True)
     docs_src = templates_dir / ".spec" / "docs"
     for src_file in docs_src.rglob("*"):
         if not src_file.is_file():
             continue
         rel = src_file.relative_to(docs_src)
         dst_file = project_root / "docs" / rel
-        if dst_file.exists():
+        if dst_file.exists() and not force:
             continue
         dst_file.parent.mkdir(parents=True, exist_ok=True)
         if src_file.name == ".gitkeep":
@@ -264,6 +290,7 @@ def run_init(
 
     print(
         f"[OK] extension-spec v{__version__} inicializado en '{project_root}' "
-        f"(ecosystem={profile['ecosystem']}, ui_toolkit={profile['ui_toolkit']}, harnesses={','.join(selected)})."
+        f"(ecosystem={profile['ecosystem']}, ui_toolkit={profile['ui_toolkit']}, "
+        f"harnesses={','.join(selected)}, mode={resolved_mode})."
     )
     return 0

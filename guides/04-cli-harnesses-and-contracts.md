@@ -9,7 +9,7 @@
 | `espec bootstrap` | `--dir` | Escanea proyecto existente MV2/MV3 y genera `.spec/bootstrap-report.md`. |
 | `espec req:new` | `--title`, `--impact`, `--scope`, `--context`, `--target-version`, `--with-change-spec`, `--scaffold-specs`, `--from-audit`, `--multi-file` | Registra un nuevo `REQ-EXT-*` bajo `## Milestone vX.Y.Z`. |
 | `espec sync` | `--dir`, `--export-tokens` | Sincroniza índices (`backlog`, `functional`, `design`) y exporta `tokens.json` W3C DTCG. |
-| `espec check` | `--staged`, `--strict-tokens`, `--check-boundaries`, `--check-manifest`, `--security`, `--strict-backlog`, `--warn-only`, `--guard-path`, `--hook-mode` | Ejecuta validaciones deterministas Draft-07, MV3, fronteras y compuerta `PreToolUse`. |
+| `espec check` | `--staged`, `--strict-tokens`, `--check-boundaries`, `--check-manifest`, `--check-bundles`, `--security`, `--strict-backlog`, `--warn-only`, `--guard-path`, `--hook-mode` | Ejecuta validaciones deterministas Draft-07, MV3, fronteras, bundles y compuerta `PreToolUse`. |
 | `espec resolve` | `REQ_ID`, `--dir`, `--bump X.Y.Z` | Emite Checklist `Pre-Resolve`, cierra hacia `changelog.md` y sincroniza `package.json`, `manifest.json` y `.spec/config.yaml`. |
 
 ## 2. Ecosistemas WebExtension y Toolkits UI Soportados

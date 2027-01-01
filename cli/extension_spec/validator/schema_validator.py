@@ -1,3 +1,4 @@
+import fnmatch
 import json
 import re
 from pathlib import Path
@@ -309,13 +310,63 @@ def check_revision_history_rolling_window(md_text: str, max_rows: int = 3) -> Op
     return None
 
 
+BROAD_HOST_PATTERNS = ("<all_urls>", "*://*/*", "http://*/*", "https://*/*")
+
+
+def _check_framework_manifest_configs(project_root: Path, warnings: List[str]) -> None:
+    """Inspecciona wxt.config.* y package.json (Plasmo) en busca de permisos amplios."""
+    for cfg_name in ("wxt.config.ts", "wxt.config.js"):
+        cfg_path = project_root / cfg_name
+        if not cfg_path.is_file():
+            continue
+        cfg_text = cfg_path.read_text(encoding="utf-8", errors="ignore")
+        found_broad: List[str] = []
+        for arr_match in re.finditer(r"(?:host_)?permissions\s*:\s*\[(.*?)\]", cfg_text, re.DOTALL):
+            arr_body = arr_match.group(1)
+            for pat in BROAD_HOST_PATTERNS:
+                if re.search(rf"""["']{re.escape(pat)}["']""", arr_body) and pat not in found_broad:
+                    found_broad.append(pat)
+        if found_broad:
+            warnings.append(
+                f"{cfg_name}: permisos amplios detectados ({found_broad}); verifica justificacion en docs/technical/permissions-and-security.md"
+            )
+
+    pkg_path = project_root / "package.json"
+    if pkg_path.is_file():
+        try:
+            pkg_data = json.loads(pkg_path.read_text(encoding="utf-8", errors="ignore"))
+        except Exception:
+            pkg_data = None
+        if isinstance(pkg_data, dict) and isinstance(pkg_data.get("manifest"), dict):
+            manifest_cfg = pkg_data["manifest"]
+            found_broad = []
+            for key in ("permissions", "host_permissions"):
+                perms = manifest_cfg.get(key)
+                if isinstance(perms, list):
+                    for pat in perms:
+                        if pat in BROAD_HOST_PATTERNS and pat not in found_broad:
+                            found_broad.append(pat)
+            if found_broad:
+                warnings.append(
+                    f"package.json (manifest): permisos amplios detectados ({found_broad}); verifica justificacion en docs/technical/permissions-and-security.md"
+                )
+
+
 def validate_manifest_mv3(project_root: Path) -> Tuple[List[str], List[str]]:
     """Valida estaticamente manifest.json (MV3, CSP segura y permisos acotados)."""
     errors: List[str] = []
     warnings: List[str] = []
 
+    _check_framework_manifest_configs(project_root, warnings)
+
     manifest_path: Optional[Path] = None
-    for rel in ("manifest.json", "public/manifest.json", "src/manifest.json"):
+    for rel in (
+        "manifest.json",
+        "public/manifest.json",
+        "src/manifest.json",
+        ".output/chrome-mv3/manifest.json",
+        "build/chrome-mv3-prod/manifest.json",
+    ):
         cand = project_root / rel
         if cand.is_file():
             manifest_path = cand
@@ -348,7 +399,7 @@ def validate_manifest_mv3(project_root: Path) -> Tuple[List[str], List[str]]:
 
     host_perms = manifest.get("host_permissions") or []
     if isinstance(host_perms, list):
-        broad = [p for p in host_perms if p in ("<all_urls>", "*://*/*", "http://*/*", "https://*/*")]
+        broad = [p for p in host_perms if p in BROAD_HOST_PATTERNS]
         if broad:
             warnings.append(
                 f"host_permissions amplios detectados ({broad}); verifica justificacion en docs/technical/permissions-and-security.md"
@@ -361,6 +412,71 @@ def validate_manifest_mv3(project_root: Path) -> Tuple[List[str], List[str]]:
                 warnings.append(
                     "web_accessible_resources expone recursos a <all_urls>; acota matches para prevenir fingerprinting"
                 )
+
+    return errors, warnings
+
+
+def validate_bundle_budgets(project_root: Path) -> Tuple[List[str], List[str]]:
+    """Valida sourcemaps y presupuestos de tamano de bundles JS en dist/ o .output/chrome-mv3/."""
+    build_dirs = [
+        cand
+        for cand in (project_root / "dist", project_root / ".output" / "chrome-mv3")
+        if cand.is_dir()
+    ]
+    if not build_dirs:
+        return [], []
+
+    errors: List[str] = []
+    warnings: List[str] = []
+
+    budgets: Dict[str, Any] = {}
+    tech_stack_path = project_root / "docs" / "technical" / "tech-stack.md"
+    if tech_stack_path.is_file():
+        ts_data, _, ts_ok = parse_yaml_frontmatter(tech_stack_path.read_text(encoding="utf-8", errors="ignore"))
+        if ts_ok and isinstance(ts_data.get("performance_budgets"), dict):
+            budgets = ts_data["performance_budgets"]
+
+    strip_sourcemaps = True
+    packaging_path = project_root / "docs" / "technical" / "packaging-and-store-release.md"
+    if packaging_path.is_file():
+        pkg_data, _, pkg_ok = parse_yaml_frontmatter(packaging_path.read_text(encoding="utf-8", errors="ignore"))
+        if pkg_ok and isinstance(pkg_data.get("build_pipeline"), dict):
+            val = pkg_data["build_pipeline"].get("strip_sourcemaps_in_prod")
+            if isinstance(val, bool):
+                strip_sourcemaps = val
+
+    budget_rules = (
+        (("background*.js", "service-worker*.js"), "service_worker_bundle_kb"),
+        (("content*.js",), "content_script_bundle_kb"),
+        (("popup*.js",), "popup_bundle_kb"),
+    )
+
+    for build_dir in build_dirs:
+        for map_file in sorted(build_dir.rglob("*.map")):
+            if not map_file.is_file():
+                continue
+            rel = map_file.relative_to(project_root).as_posix()
+            msg = f"{rel}: sourcemap (.map) detectado en directorio de build"
+            if strip_sourcemaps:
+                errors.append(msg)
+            else:
+                warnings.append(msg)
+
+        for js_file in sorted(build_dir.rglob("*.js")):
+            if not js_file.is_file():
+                continue
+            name = js_file.name.lower()
+            for patterns, budget_key in budget_rules:
+                if any(fnmatch.fnmatch(name, pat) for pat in patterns):
+                    limit_kb = budgets.get(budget_key)
+                    if isinstance(limit_kb, (int, float)) and not isinstance(limit_kb, bool) and limit_kb > 0:
+                        size_kb = js_file.stat().st_size / 1024.0
+                        if size_kb > float(limit_kb):
+                            rel = js_file.relative_to(project_root).as_posix()
+                            errors.append(
+                                f"{rel}: tamano {size_kb:.1f} KB excede presupuesto '{budget_key}' ({limit_kb} KB)"
+                            )
+                    break
 
     return errors, warnings
 
@@ -400,3 +516,212 @@ def export_w3c_dtcg_tokens(tokens_md_path: Path, out_json_path: Path) -> bool:
     out_json_path.parent.mkdir(parents=True, exist_ok=True)
     out_json_path.write_text(json.dumps(dtcg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return True
+
+
+VALID_MERMAID_TYPES = (
+    "flowchart",
+    "sequenceDiagram",
+    "classDiagram",
+    "erDiagram",
+    "stateDiagram",
+    "stateDiagram-v2",
+    "graph",
+)
+
+
+def _split_csv_values(raw: str) -> List[str]:
+    items: List[str] = []
+    for part in raw.split(","):
+        cleaned = part.strip().strip("`").strip()
+        if cleaned and cleaned.lower() != "n/a":
+            items.append(cleaned)
+    return items
+
+
+def extract_requirement_data(raw_text: str) -> List[Dict[str, Any]]:
+    """Extrae requerimientos REQ-EXT-* desde Markdown (pending.md o items/*.md)."""
+    requirements: List[Dict[str, Any]] = []
+    lines = raw_text.splitlines()
+    heading_re = re.compile(r"^###\s+(REQ-EXT-[^:\s]+)\s*:\s*(.+?)\s*$")
+
+    idx = 0
+    while idx < len(lines):
+        h_match = heading_re.match(lines[idx])
+        if not h_match:
+            idx += 1
+            continue
+
+        req: Dict[str, Any] = {
+            "id": h_match.group(1).strip(),
+            "title": h_match.group(2).strip(),
+            "priority": "",
+            "impact_type": "",
+            "scope": "",
+            "target_version": "",
+            "references": {
+                "user_flows": [],
+                "use_cases": [],
+                "technical": [],
+            },
+            "boundaries": {
+                "affected_contexts": [],
+                "artifacts": [],
+                "restrictions": [],
+            },
+            "acceptance_criteria": [],
+        }
+
+        idx += 1
+        while idx < len(lines):
+            ln = lines[idx]
+            if re.match(r"^#{2,3}\s+", ln):
+                break
+
+            ac_match = re.match(r"^\s*-\s*\[([ xX])\]\s+(.+?)\s*$", ln)
+            if ac_match:
+                req["acceptance_criteria"].append(
+                    {
+                        "description": ac_match.group(2).strip(),
+                        "completed": ac_match.group(1).lower() == "x",
+                    }
+                )
+                idx += 1
+                continue
+
+            bullet_match = re.match(r"^\s*[-*]\s+(.+)$", ln)
+            if bullet_match:
+                content = bullet_match.group(1).strip()
+
+                prio_m = re.search(r"\*\*Prioridad:\*\*\s*([^|]+)", content)
+                if prio_m:
+                    req["priority"] = prio_m.group(1).strip().strip("`")
+
+                imp_m = re.search(r"\*\*Impacto:\*\*\s*([^|]+)", content)
+                if imp_m:
+                    req["impact_type"] = imp_m.group(1).strip().strip("`")
+
+                scope_m = re.search(r"\*\*Alcance:\*\*\s*([^|]+)", content)
+                if scope_m:
+                    req["scope"] = scope_m.group(1).strip().strip("`")
+
+                ver_m = re.match(r"\*\*Versi[oó]n Objetivo:\*\*\s*(.+)$", content)
+                if ver_m:
+                    req["target_version"] = ver_m.group(1).strip().strip("`")
+
+                track_m = re.match(r"\*\*Track:\*\*\s*(.+)$", content)
+                if track_m:
+                    req["track"] = track_m.group(1).strip().strip("`")
+
+                ctx_m = re.match(r"\*\*Contextos Afectados:\*\*\s*(.+)$", content)
+                if ctx_m:
+                    req["boundaries"]["affected_contexts"] = _split_csv_values(ctx_m.group(1))
+
+                ref_func_m = re.match(r"\*\*Referencias Funcionales:\*\*\s*(.+)$", content)
+                if ref_func_m:
+                    func_raw = ref_func_m.group(1)
+                    uc_m = re.search(r"`?UC`?\s*:\s*([^|]+)", func_raw)
+                    if uc_m:
+                        req["references"]["use_cases"] = _split_csv_values(uc_m.group(1))
+                    uf_m = re.search(r"`?UF`?\s*:\s*([^|]+)", func_raw)
+                    if uf_m:
+                        req["references"]["user_flows"] = _split_csv_values(uf_m.group(1))
+
+                ref_tech_m = re.match(r"\*\*Referencias T[eé]cnicas:\*\*\s*(.+)$", content)
+                if ref_tech_m:
+                    req["references"]["technical"] = _split_csv_values(ref_tech_m.group(1))
+
+                cs_m = re.match(r"\*\*Detalle de Cambio:\*\*\s*(.+)$", content)
+                if cs_m:
+                    raw_cs = cs_m.group(1).strip()
+                    link_m = re.match(r"^\[[^\]]*\]\(([^)]+)\)$", raw_cs)
+                    cs_val = link_m.group(1).strip() if link_m else raw_cs.strip("`").strip()
+                    if cs_val and cs_val.lower() != "n/a":
+                        req["references"]["change_spec"] = cs_val
+
+            idx += 1
+
+        requirements.append(req)
+
+    return requirements
+
+
+def validate_requirements_against_schema(project_root: Path) -> List[str]:
+    """Valida requerimientos en pending.md e items/REQ-EXT-*.md contra requirement.schema.json."""
+    schema = load_json_schema("requirement.schema.json")
+    if schema is None:
+        return ["No se pudo cargar schemas/requirement.schema.json"]
+
+    md_paths: List[Path] = []
+    pending_path = project_root / "docs" / "backlog" / "pending.md"
+    if pending_path.is_file():
+        md_paths.append(pending_path)
+    items_dir = project_root / "docs" / "backlog" / "items"
+    if items_dir.is_dir():
+        md_paths.extend(sorted(items_dir.glob("REQ-EXT-*.md")))
+
+    errors: List[str] = []
+    for md_path in md_paths:
+        rel = md_path.relative_to(project_root).as_posix()
+        raw_text = md_path.read_text(encoding="utf-8", errors="ignore")
+        for req in extract_requirement_data(raw_text):
+            req_id = req.get("id") or "REQ-UNKNOWN"
+            errors.extend(validate_against_schema(req, schema, path=f"{rel}#{req_id}"))
+
+    return errors
+
+
+def validate_mermaid_blocks(md_text: str, rel_path: str) -> List[str]:
+    """Valida que cada bloque ```mermaid inicie con un tipo de diagrama soportado."""
+    errors: List[str] = []
+    pattern = re.compile(r"(?ms)^[ \t]*```mermaid[ \t]*\r?\n(.*?)^[ \t]*```[ \t]*$")
+    for idx, match in enumerate(pattern.finditer(md_text), start=1):
+        block_body = match.group(1)
+        first_line = next((ln.strip() for ln in block_body.splitlines() if ln.strip()), "")
+        if not first_line:
+            errors.append(f"{rel_path}: bloque mermaid #{idx} vacio")
+        elif not first_line.startswith(VALID_MERMAID_TYPES):
+            errors.append(
+                f"{rel_path}: bloque mermaid #{idx} tipo invalido '{first_line}' "
+                f"(esperado: {', '.join(VALID_MERMAID_TYPES)})"
+            )
+    return errors
+
+
+def validate_markdown_links(md_path: Path, project_root: Path) -> List[str]:
+    """Verifica que los enlaces Markdown [label](target) apunten a archivos existentes."""
+    if not md_path.is_file():
+        return []
+
+    raw_text = md_path.read_text(encoding="utf-8", errors="ignore")
+    cleaned = re.sub(r"(?ms)^[ \t]*```.*?^[ \t]*```[ \t]*$", "", raw_text)
+    cleaned = re.sub(r"(?ms)^[ \t]*~~~.*?^[ \t]*~~~[ \t]*$", "", cleaned)
+    cleaned = re.sub(r"`[^`\n]+`", "", cleaned)
+
+    try:
+        rel = md_path.relative_to(project_root).as_posix()
+    except ValueError:
+        rel = md_path.as_posix()
+
+    errors: List[str] = []
+    ignored_prefixes = ("http://", "https://", "mailto:", "tel:", "javascript:", "data:")
+
+    for match in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", cleaned):
+        raw_target = match.group(1).strip()
+        if not raw_target:
+            continue
+        if raw_target.startswith("<") and ">" in raw_target:
+            target = raw_target[1 : raw_target.index(">")].strip()
+        else:
+            target = re.split(r"\s+", raw_target, maxsplit=1)[0]
+
+        if not target or target.startswith("#") or target.lower().startswith(ignored_prefixes):
+            continue
+
+        file_part = target.split("#", 1)[0].strip()
+        if not file_part:
+            continue
+
+        if not (md_path.parent / file_part).exists():
+            errors.append(f"{rel}: enlace roto '{target}' (no existe '{file_part}')")
+
+    return errors

@@ -31,15 +31,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("--harness", default="antigravity", help="antigravity|claude|cursor|windsurf|grok|all")
     p_init.add_argument("--versioning", default="semver", choices=("semver", "calver", "sequential"))
     p_init.add_argument("--ci", default=None, choices=("github",), help="Instala workflow CI consumidor")
+    p_init.add_argument("-i", "--interactive", action="store_true", help="Modo interactivo")
+    p_init.add_argument("-f", "--force", action="store_true", help="Sobrescribir configuracion y docs existentes")
+    p_init.add_argument("--mode", default="auto", choices=("auto", "greenfield", "brownfield"), help="Modo del proyecto")
 
     p_upd = sub.add_parser("update", help="Actualiza templates, skills, hooks y reglas gestionadas.")
     p_upd.add_argument("--dir", default=".", help="Directorio del proyecto consumidor")
     p_upd.add_argument("--harness", default=None, help="Harness especifico a actualizar o all")
     p_upd.add_argument("--refresh-stack", action="store_true", help="Redetecta framework, toolkit UI y contextos")
     p_upd.add_argument("--dry-run", action="store_true", help="Simula cambios sin escribir en disco")
+    p_upd.add_argument("--ci", default=None, choices=("none", "github"), help="Instala o omite workflow CI")
 
     p_boot = sub.add_parser("bootstrap", help="Escanea un proyecto existente (Brownfield) y genera bootstrap-report.md.")
     p_boot.add_argument("--dir", default=".", help="Directorio del proyecto consumidor")
+    p_boot.add_argument("--mode", default="auto", choices=("auto", "full", "progressive"), help="Alcance del levantamiento")
+    p_boot.add_argument("--reset", action="store_true", help="Regenera .spec/bootstrap-report.md desde cero")
 
     p_req = sub.add_parser("req:new", help="Crea un requerimiento REQ-EXT-* en el backlog.")
     p_req.add_argument("--dir", default=".", help="Directorio del proyecto consumidor")
@@ -64,8 +70,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_chk.add_argument("--dir", default=".", help="Directorio del proyecto consumidor")
     p_chk.add_argument("--staged", action="store_true", help="Valida archivos en git stage")
     p_chk.add_argument("--strict-tokens", action="store_true", help="Bloquea colores hex literales en UI")
-    p_chk.add_argument("--check-boundaries", action="store_true", help="Verifica aislamiento domain/ y Service Worker")
-    p_chk.add_argument("--check-manifest", action="store_true", help="Valida manifest.json MV3")
+    p_chk.add_argument("--check-boundaries", action="store_true", help="Verifica aislamiento domain/, XSS, Bus de Mensajes y Service Worker")
+    p_chk.add_argument("--check-manifest", action="store_true", help="Valida manifest.json MV3 y cruce de permisos")
+    p_chk.add_argument("--check-bundles", action="store_true", help="Verifica presupuestos de tamano y ausencia de sourcemaps en dist/.output")
     p_chk.add_argument("--security", action="store_true", help="Escanea secretos locales y auditoria npm")
     p_chk.add_argument("--strict-backlog", action="store_true", help="Falla ante UF/UC huerfanos sin REQ-EXT-*")
     p_chk.add_argument("--warn-only", action="store_true", help="Convierte errores en advertencias (transicion Brownfield)")
@@ -93,6 +100,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             harness=args.harness,
             versioning=args.versioning,
             ci=args.ci,
+            interactive=args.interactive,
+            force=args.force,
+            mode=args.mode,
         )
     if args.command == "update":
         return run_update(
@@ -100,9 +110,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             harness=args.harness,
             refresh_stack=args.refresh_stack,
             dry_run=args.dry_run,
+            ci=args.ci,
         )
     if args.command == "bootstrap":
-        return run_bootstrap(project_root=project_root)
+        return run_bootstrap(project_root=project_root, mode=args.mode, reset=args.reset)
     if args.command == "req:new":
         return run_new_req(
             project_root=project_root,
@@ -128,6 +139,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             strict_tokens=args.strict_tokens,
             check_boundaries=args.check_boundaries,
             check_manifest=args.check_manifest,
+            check_bundles=args.check_bundles,
             security=args.security,
             strict_backlog=args.strict_backlog,
             warn_only=args.warn_only,

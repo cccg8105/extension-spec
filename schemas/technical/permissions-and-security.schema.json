@@ -108,6 +108,33 @@
           "minLength": 5
         }
       }
+    },
+    "declarative_net_request": {
+      "type": "object",
+      "required": ["ruleset_ids", "resource_types", "max_static_rules"],
+      "properties": {
+        "ruleset_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "resource_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "max_static_rules": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "user_scripts_enabled": {
+      "type": "boolean"
     }
   }
 }

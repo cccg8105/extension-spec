@@ -1,4 +1,5 @@
 import re
+import subprocess
 from pathlib import Path
 from typing import List, Pattern, Set, Tuple
 
@@ -48,14 +49,47 @@ def _is_placeholder(value: str) -> bool:
     return any(tok in low for tok in PLACEHOLDER_SUBSTRINGS) or ("<" in value and ">" in value)
 
 
-def scan_secrets(project_root: Path) -> List[str]:
-    """Escanea secretos hardcodeados en el arbol del proyecto."""
+def _collect_staged_files(project_root: Path) -> List[Path]:
+    """Obtiene los archivos staged existentes usando git diff --cached --name-only."""
+    try:
+        proc = subprocess.run(
+            ["git", "diff", "--cached", "--name-only"],
+            cwd=str(project_root),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+    if proc.returncode != 0:
+        return []
+
+    staged_paths: List[Path] = []
+    for raw_line in proc.stdout.splitlines():
+        rel_line = raw_line.strip()
+        if not rel_line:
+            continue
+        candidate = project_root / rel_line
+        if candidate.is_file():
+            staged_paths.append(candidate)
+    return sorted(staged_paths)
+
+
+def scan_secrets(project_root: Path, staged_only: bool = False) -> List[str]:
+    """Escanea secretos hardcodeados en el arbol del proyecto o solo en archivos staged."""
     findings: List[str] = []
-    for path in sorted(project_root.rglob("*")):
+    candidates = _collect_staged_files(project_root) if staged_only else sorted(project_root.rglob("*"))
+    for path in candidates:
         if not path.is_file():
             continue
-        rel = path.relative_to(project_root).as_posix()
-        if any(part in EXCLUDED_DIRS for part in path.relative_to(project_root).parts[:-1]):
+        try:
+            rel_path = path.relative_to(project_root)
+        except ValueError:
+            continue
+        rel = rel_path.as_posix()
+        if any(part in EXCLUDED_DIRS for part in rel_path.parts[:-1]):
             continue
         if rel == "docs/backlog/changelog.md":
             continue
